@@ -1,0 +1,4 @@
+[13:31:42] host server healthy after 275 s
+in=4096 out=1024 conc=1: TTFT 1.92 s (prefill 2136 tok/s/req) | TPOT 23.54 ms (decode 42.5 tok/s/req, 42.5 total) | output throughput 39.4 tok/s | completed 4
+in=8192 out=1024 conc=1: TTFT 3.43 s (prefill 2388 tok/s/req) | TPOT 23.64 ms (decode 42.3 tok/s/req, 42.3 total) | output throughput 37.1 tok/s | completed 4
+[13:37:58] HOSTSERVE_DONE

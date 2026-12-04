@@ -41,7 +41,7 @@ Weights are distributed separately: `modelscope download --model FlagRelease/Qwe
 
 ## Results (this image, mi395, 2026-12-04)
 
-`vllm bench serve`, random prompts, fixed lengths, `--ignore-eos`, idle host, first container start ([log](evidence/bench_first_start.log)):
+`vllm bench serve`, random prompts, fixed lengths, `--ignore-eos`, idle host, first container start ([log](evidence/bench_first_start.txt)):
 
 | Input-Output | Batch | TTFT | Prefill | TPOT | Decode | Output throughput |
 |---|---|---:|---:|---:|---:|---:|
@@ -51,7 +51,7 @@ Weights are distributed separately: `modelscope download --model FlagRelease/Qwe
 | 8K-1K | 2 | 6.99 s | 2343 tok/s (total) | 29.38 ms | 34.0 tok/s/req, 68.1 total | 55.3 tok/s |
 
 Functional check (`smoke-test`): device gfx1151, GPU matmul, `/v1/models`, Chinese chat answer containing 北京 —
-[first start](evidence/bench_first_start.log), [released image after rebuild with the final release.json](evidence/verify_released_image.log).
+[first start](evidence/bench_first_start.txt), [released image after rebuild with the final release.json](evidence/verify_released_image.txt).
 With a warm compiler cache the released image gives 4K-1K bs=1 TTFT 1.91 s. MATH-500 95.00% (2026-12-03, same stack on the host).
 How these numbers relate to the offline (in-process) numbers of the optimization report: [TROUBLESHOOTING §5](TROUBLESHOOTING.md#5-serving-ttft-is-02-s-higher-than-the-offline-numbers).
 

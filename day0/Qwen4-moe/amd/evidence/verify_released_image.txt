@@ -1,0 +1,12 @@
+[14:28:37] image 02e3de63d16d3e337e1368e897862d22a031be09c928150497f26bf4a5da8204
+82c5f32f5830d4bf3ac71a1d95814a95e5a3d187fb874678ac32bebfcb1ff60b
+[14:33:14] healthy after 280 s (warm cache)
+release.json rocm 7.2.4 python 3.12.13 torch 2.13.0+rocm7.2
+device: AMD Radeon 8060S gfx1151
+matmul ok: True
+models: ['Qwen4-35B-A3B-W8A8']
+answer: 中国的首都是北京。北京是中国的政治、文化和国际交往中心，拥有悠久的历史文化遗产和现代化的城市发展，是中华人民共和国的心脏地带。
+usage: {'prompt_tokens': 28, 'total_tokens': 56, 'completion_tokens': 28, 'prompt_tokens_details': None, 'completion_tokens_details': None}
+SMOKE_OK
+in=4096 out=1024 conc=1: TTFT 1.91 s (prefill 2149 tok/s/req) | TPOT 23.57 ms (decode 42.4 tok/s/req, 42.4 total) | output throughput 39.4 tok/s | completed 4
+[14:36:55] FINAL_B_DONE

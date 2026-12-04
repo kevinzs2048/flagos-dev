@@ -1,0 +1,14 @@
+[13:59:49] start B 31056e5e92220497d8089b38d9c189f9671c2e42eefeff835849c9232829e0ef
+1dd5b07ae129bb7fed9c8e65124093a7125924113791df02cded996a8f65600b
+[14:13:59] container B healthy after 850 s
+device: AMD Radeon 8060S gfx1151
+matmul ok: True
+models: ['Qwen4-35B-A3B-W8A8']
+answer: 中国的首都是北京。北京是中国的政治、文化和国际交往中心，拥有悠久的历史文化遗产和现代化的城市发展，是中华人民共和国的心脏地带。
+usage: {'prompt_tokens': 28, 'total_tokens': 56, 'completion_tokens': 28, 'prompt_tokens_details': None, 'completion_tokens_details': None}
+SMOKE_OK
+in=4096 out=1024 conc=1: TTFT 1.99 s (prefill 2055 tok/s/req) | TPOT 23.55 ms (decode 42.5 tok/s/req, 42.5 total) | output throughput 39.3 tok/s | completed 4
+in=4096 out=1024 conc=2: TTFT 3.79 s (prefill 1081 tok/s/req) | TPOT 29.63 ms (decode 33.7 tok/s/req, 67.5 total) | output throughput 60.0 tok/s | completed 8
+in=8192 out=1024 conc=1: TTFT 3.55 s (prefill 2311 tok/s/req) | TPOT 23.63 ms (decode 42.3 tok/s/req, 42.3 total) | output throughput 36.9 tok/s | completed 4
+in=8192 out=1024 conc=2: TTFT 6.99 s (prefill 1171 tok/s/req) | TPOT 29.38 ms (decode 34.0 tok/s/req, 68.1 total) | output throughput 55.3 tok/s | completed 8
+[14:27:41] COLD_B_DONE
