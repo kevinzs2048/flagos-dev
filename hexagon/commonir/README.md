@@ -179,12 +179,13 @@ hexagon/commonir/
 │   ├── phase4_qcs8550_results.json
 │   ├── phase5_qcs8550_results.json
 │   └── flagmega_bundle_manifest.json
-└── reports/                                   # 各阶段详尽报告与 14 页交互式架构 HTML PPT
+├── doc/                                       # 交互式架构与集成说明 HTML PPT（16 页，Phase 1–5 完整版）
+│   └── FlagTree-CommonIR-Hexagon-Architecture-Deck.html
+└── reports/                                   # 各阶段详尽技术报告
     ├── PHASE2_REPORT.md
     ├── PHASE3_REPORT.md
     ├── PHASE4_REPORT.md
-    ├── PHASE5_REPORT.md
-    └── FlagTree-CommonIR-Hexagon-Architecture-Deck.html
+    └── PHASE5_REPORT.md
 ```
 
 ---
@@ -320,7 +321,7 @@ EOF
 
 ## 6. 相关文档与原始数据索引
 
-- **交互式架构设计 HTML PPT（14 页）**：[`reports/FlagTree-CommonIR-Hexagon-Architecture-Deck.html`](reports/FlagTree-CommonIR-Hexagon-Architecture-Deck.html)
+- **交互式 CommonIR ↔ Hexagon 架构与集成 HTML PPT（16 页，Phase 1–5 全量版）**：[`doc/FlagTree-CommonIR-Hexagon-Architecture-Deck.html`](doc/FlagTree-CommonIR-Hexagon-Architecture-Deck.html)
 - **分阶段详细技术与调优报告**：
   - [`reports/PHASE2_REPORT.md`](reports/PHASE2_REPORT.md)（双层架构、纯生成式 HVX、PR #1421、5T 异步 HMX `7.23 TFLOPS`）
   - [`reports/PHASE3_REPORT.md`](reports/PHASE3_REPORT.md)（FlashAttention Prefill + Q8_0/W4A16 + UDMA/BSS 微架构消融）

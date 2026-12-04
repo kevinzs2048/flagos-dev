@@ -207,23 +207,23 @@
 <!-- SLIDE 1: COVER -->
 <!-- ===================================================================== -->
 <section class="slide cover active" data-title="整体架构与设计总览">
-  <div class="cover-eyebrow">FlagTree Official C++ MLIR Backend · Qualcomm Hexagon cDSP</div>
-  <h1>FlagTree CommonIR → Hexagon C++17<br>整体架构设计、Lowering 机制与优化方法论</h1>
+  <div class="cover-eyebrow">FlagTree Official C++ MLIR Backend · CommonIR ↔ Qualcomm Hexagon Integration</div>
+  <h1>FlagTree CommonIR → Hexagon C++17<br>整体架构、集成机制、优化方法与实机验证</h1>
   <p class="cover-sub">
-    面向高通 Hexagon cDSP（v73-noieee / v73-ieee / v79 / v81）的<strong>严格纯生成（Zero-Microkernel）</strong>通用算子编译器后端：<br>
-    系统阐释<strong>算子语义 ↔ FLIR CommonIR ↔ 纯 ISA C++17 代码</strong>三层关系、双层解耦运行时、微架构极限优化路径与工程代码组织。
+    面向高通 Hexagon cDSP（<code>v73-noieee / v73-ieee / v79 / v81</code>）的<strong>严格纯生成（Zero-Microkernel）</strong>通用算子编译器后端：<br>
+    系统阐释<strong>算子语义 ↔ FLIR CommonIR ↔ 纯 ISA C++17 代码</strong>三层关系、FlagTree/FLIR 最小侵入集成、独立 FlagMega 算子资产复用机制与 Qwen3-4B 实机成绩单。
   </p>
   <div class="cover-pills">
     <span>核心定位：零算子微核 · 纯 SSA 代码生成</span>
-    <span>架构边界：Layer-2 算子 0 QuRT / 0 HAP / 0 malloc</span>
-    <span>五类通用拓扑：Elem1D / Row+Bundle / HMX / FlashAttn / Quant</span>
-    <span>实机验证：QCS8550 (v73-noieee) 全链路通过</span>
+    <span>架构边界：Layer-2 算子 0 QuRT / 0 HAP / 0 malloc / 0 vcvt</span>
+    <span>八类通用拓扑：A–H 全覆盖（含统一 Hybrid-HMX 与通用 scf.for）</span>
+    <span>生态协作：12 算子 Asset Bundle 与独立 FlagMega 双向复用</span>
   </div>
   <div class="kpi-row">
-    <div class="kpi"><div class="v">7.228 TFLOPS</div><div class="k">纯 ISA HMX MatMul 峰值<br>无 hexkl / 第 5 线程异步流水</div></div>
-    <div class="kpi"><div class="v cyan">53.84 GB/s</div><div class="k">多算子 VTCM 驻留 Handoff<br>RMSNorm → Residual 零 DDR 往返</div></div>
-    <div class="kpi"><div class="v amber">49.43 GB/s</div><div class="k">Q8_0 / W4A16 量化 Decode<br>W4A16 93µs · 335.5 GOPS (M=4)</div></div>
-    <div class="kpi"><div class="v purple">1.966 TFLOPS</div><div class="k">FlashAttention Prefill (Causal eq)<br>8×1024×128 仅 2.185 ms · 0 S/P DDR</div></div>
+    <div class="kpi"><div class="v">20.3 tok/s</div><div class="k">Qwen3-4B W4A16 36L Decode<br>L=128 (L=1024 17.4 tok/s · cos=0.999931)</div></div>
+    <div class="kpi"><div class="v cyan">485.5 tok/s</div><div class="k">Qwen3-4B W4A16 36L Prefill<br>同份权重 Hybrid-HMX 达 6.566 TFLOPS</div></div>
+    <div class="kpi"><div class="v amber">7.228 TFLOPS</div><div class="k">纯 ISA 异步 HMX 峰值<br>VTCM Handoff 53.84 GB/s · Q8_0 49.43 GB/s</div></div>
+    <div class="kpi"><div class="v purple">21/21 Lit · 4-Gen</div><div class="k">20/20 四代跨代审计全绿<br>v73-noieee / v73-ieee / v79 / v81</div></div>
   </div>
 </section>
 
@@ -323,9 +323,9 @@
           <thead><tr><th>技术路线</th><th>核心机制</th><th>局限 / 优势</th></tr></thead>
           <tbody>
             <tr>
-              <td><strong>FlagMega</strong></td>
-              <td>算子级微核映射</td>
-              <td><span class="pill r">非通用</span> 新算子/新融合必须手写新微核</td>
+              <td><strong>FlagMega（独立运行时/图编译）</strong></td>
+              <td>整图编排 + 高性能持久化运行时（<code>HexagonSession</code>）</td>
+              <td><span class="pill c">协作互补</span> 专注端到端推理栈与极速调度，可直接复用本后端生成的纯 ISA 算子资产</td>
             </tr>
             <tr>
               <td><strong>hexagon-mlir</strong></td>
@@ -335,7 +335,7 @@
             <tr>
               <td><strong>本方案 (FlagTree CommonIR → C)</strong></td>
               <td><strong>TTIR → CommonIR → 纯 ISA C++17</strong></td>
-              <td><span class="pill g">兼得通用与极致</span> 任意 SSA 融合自动生成 + 复用 <code>hexagon-clang++</code> 顶配 VLIW 后端</td>
+              <td><span class="pill g">通用算子生成 + 资产复用</span> 任意 SSA/<code>scf.for</code> 自动生成 + 导出 <code>.so</code> 直接对接 FlagMega</td>
             </tr>
           </tbody>
         </table>
@@ -668,58 +668,79 @@ tile.cube_launch a(%x) b(%w_i8) acc(%acc)
 <!-- ===================================================================== -->
 <!-- SLIDE 7: 5 GENERAL EXECUTION TOPOLOGIES -->
 <!-- ===================================================================== -->
-<section class="slide" data-title="六、5 大通用执行拓扑与自动调度矩阵">
+<section class="slide" data-title="六、8 大通用执行拓扑与自动调度矩阵">
   <div class="s-hdr">
-    <h2>六、5 大通用执行拓扑（Topology Dispatcher 全景）</h2>
-    <span class="s-tag">5 Topologies</span>
+    <h2>六、8 大通用执行拓扑（Topology A–H 全景）</h2>
+    <span class="s-tag">8 Topologies</span>
   </div>
-  <p class="lead">编译器不识别「算子名字」（如 SwiGLU / LayerNorm / RMSNorm），而是通过<strong>结构化 IR 特征</strong>自动分派至 5 种通用硬件执行骨架，内部计算全部由 SSA 引擎纯生成。</p>
-  <div class="card" style="margin-bottom:14px;">
+  <p class="lead">编译器不硬编码算子名字，而是根据<strong>结构化 CommonIR 特征</strong>自动分派至 8 种硬件执行骨架，内部数学与融合全部由 <code>HvxSsaEmitter</code> 纯生成。</p>
+  <div class="card" style="margin-bottom:12px;">
     <table>
       <thead>
         <tr>
-          <th>拓扑 ID (`hexagon.schedule`)</th>
+          <th>拓扑 (`hexagon.schedule`)</th>
           <th>IR 自动识别特征</th>
           <th>并行与内存调度模式</th>
           <th>硬件执行引擎</th>
-          <th>覆盖算子举例（零特化）</th>
+          <th>覆盖算子举例（零微核）</th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td><code>elem_1d</code></td>
-          <td>无 <code>dot</code>、无 <code>reduce</code>、单 Stage</td>
+          <td><strong>A</strong> <code>elem_1d</code></td>
+          <td>无 <code>dot/reduce/scf.for</code>，单 Stage</td>
           <td>4T 1D 切分 + 自动子分块（≤4096）+ 双缓冲 L2-bypass UDMA</td>
           <td>4T HVX (U=4 + 冷尾)</td>
           <td>SwiGLU+Bias+Res、GELU-tanh、QuickGELU、盲测 PolyCom</td>
         </tr>
         <tr>
-          <td><code>row_parallel</code></td>
-          <td>含 <code>tt.reduce</code> / <code>tile.reduce</code> 或多 Stage Bundle</td>
-          <td>4T 按行切分 + 权重广播驻留 + 多算子 VTCM Handoff + <code>exp</code> VTCM 缓存</td>
-          <td>4T HVX (多 Pass 归约 + 切片 DCE)</td>
-          <td>Softmax、RMSNorm、LayerNorm、<strong>Bundled RMSNorm→Residual</strong></td>
+          <td><strong>B</strong> <code>row_parallel</code></td>
+          <td>含 <code>tt.reduce</code>/<code>tile.reduce</code> 或多 Stage Bundle</td>
+          <td>4T 按行切分 + 广播权重驻留 + 跨算子 VTCM Handoff + <code>exp</code> 缓存</td>
+          <td>4T HVX (多 Pass + 切片 DCE)</td>
+          <td>Softmax、RMSNorm、LayerNorm、Bundled RMSNorm→Res</td>
         </tr>
         <tr>
-          <td><code>cube_gemm</code></td>
-          <td>含 1 个 <code>tt.dot</code> / <code>tile.cube_launch</code> (FP16)</td>
+          <td><strong>C</strong> <code>cube_gemm</code></td>
+          <td>1 个 FP16 <code>tt.dot</code> / <code>tile.cube_launch</code></td>
           <td>4T HVX <code>vshuff</code> 在线打包（Ping-Pong B）+ 2-strip C-ring</td>
-          <td>5th HMX ∥ 4T HVX (U=4 SSA Epilogue)</td>
-          <td>MatMul+Bias、MatMul+Bias+SiLU、MatMul+Bias+GELU</td>
+          <td>5th HMX ∥ 4T HVX (U=4 Epilogue)</td>
+          <td>FP16 MatMul + Bias / SiLU / GELU（7.228 TFLOPS）</td>
         </tr>
         <tr>
-          <td><code>flash_attn_prefill</code></td>
-          <td>含 ≥2 个 <code>tt.dot</code> / <code>tile.cube_launch</code></td>
-          <td>2-Head 乒乓 VTCM + 2-slot 单调代际环（0 中间 S/P DDR）</td>
-          <td>5th HMX (QKᵀ+PV) ∥ 4T HVX (Online Softmax)</td>
-          <td>Full / Causal FlashAttention Prefill (`D=64/128`, `S≤2048`)</td>
+          <td><strong>D</strong> <code>flash_attn_prefill</code></td>
+          <td>≥2 个 <code>tt.dot</code> / <code>tile.cube_launch</code></td>
+          <td>2-Head 乒乓 VTCM + 6 计数单调代际环（0 中间 S/P DDR）</td>
+          <td>5th HMX (QKᵀ+PV) ∥ 4T HVX</td>
+          <td>Full / Causal FlashAttention Prefill (`D=64/128`)</td>
         </tr>
         <tr>
-          <td><code>quant_matmul</code></td>
-          <td><code>hexagon.quant_mode</code> 或权重类型 <code>i8/i4</code></td>
-          <td>激活驻留 L1D 缓存 + 4T 双缓冲 L2-bypass UDMA 权重流 + 4行复用</td>
-          <td>4T HVX <code>vrmpy</code> + U=1/4 SSA Epilogue</td>
-          <td>Q8_0 / W4A16 Linear (`M=1..16`) + 任意融合 Bias/SiLU/GELU</td>
+          <td><strong>E</strong> <code>quant_matmul</code></td>
+          <td><code>quant_mode</code> 或 <code>i8/i4</code> 权重</td>
+          <td><strong>同份权重双路由</strong>：<code>M&lt;32</code> 走 L1D+UDMA <code>vrmpy</code>；<code>M≥32</code> 走 UDMA <code>w_stage</code>+均衡 K-Tiling 异步 HMX</td>
+          <td>4T HVX <code>vrmpy</code> / 5th Hybrid-HMX + SSA Epilogue</td>
+          <td>Q8_0 / W4A16 + Bias / SiLU / <strong>2D Residual</strong>（Decode + Prefill）</td>
+        </tr>
+        <tr>
+          <td><strong>F</strong> <code>gqa_decode_attn</code></td>
+          <td>KV-Cache GQA Decode 调度</td>
+          <td><code>kBlk=64</code> 双缓冲 L2-bypass UDMA + 4-tok <code>vdeal</code> 树规约</td>
+          <td>4T HVX（0 <code>vextract</code> + 直乘 <code>Vhf×Vhf</code>）</td>
+          <td>Qwen3-4B 32Q/8KV GQA Decode (`L=128..2048`)</td>
+        </tr>
+        <tr>
+          <td><strong>G</strong> <code>qknorm_rope_kv</code></td>
+          <td>融合 QK-Norm + NeoX RoPE + KV 追加</td>
+          <td>Decode 扁平并行 / Prefill 头外层连续写 + <code>l2fetch_2d</code> + 0 <code>vcvt</code></td>
+          <td>4T HVX + <code>v_store_nt</code></td>
+          <td>4 算子合 1（Decode `4.13 µs`，Prefill `2.73 ms`）</td>
+        </tr>
+        <tr>
+          <td><strong>H</strong> <code>generic_tile_loop</code></td>
+          <td><strong>任意 <code>scf.for</code> + <code>iter_args</code> + <code>scf.yield</code></strong></td>
+          <td>4T 向量网格 + <code>l2fetch_2d</code> 下一片预取 + 循环体/尾后双 SSA 引擎</td>
+          <td>4T HVX (U=4 + U=1 尾)</td>
+          <td>MoE 专家加权融合、任意自定义多片累积循环（0 模板）</td>
         </tr>
       </tbody>
     </table>
@@ -728,15 +749,15 @@ tile.cube_launch a(%x) b(%w_i8) acc(%acc)
     <div class="card">
       <h3 class="cyan">通用性硬核实证（零编译器修改）</h3>
       <ul>
-        <li><strong>盲测 <code>PolyCom</code></strong>（<code>N=500,003</code> 素数长度，含多项式+abs+rsqrt+exp+select）：0 行后端修改，直接编译通过，QCS8550 实测 <strong>36.97 GB/s</strong>、<code>max_err=8.34e-7</code>。</li>
-        <li><strong><code>MatMul+Bias+GELU</code></strong> &amp; <strong><code>W4A16+Bias+SiLU</code></strong>：仅替换 MLIR 尾部 SSA 节点，自动生成新融合内核，分别达 <strong>3.488 TFLOPS</strong> 与 <strong>46.82 GB/s</strong>。</li>
+        <li><strong>盲测 <code>PolyCom</code></strong>（<code>N=500,003</code> 素数）：0 行改动，实测 <strong>36.97 GB/s</strong>、<code>err=8.34e-7</code>；<strong>通用 <code>scf.for</code></strong> <code>sum_k(silu(X[k])*W[k])+B</code> 一次通过，<strong>58.18 µs / 20.28 GB/s / err=1.81e-5</strong>。</li>
+        <li><strong>W4A16 + 2D Residual</strong>：仅在 MLIR 尾部追加 <code>arith.addf</code>，自动同时生效于 Decode 与 Hybrid-HMX Prefill。</li>
       </ul>
     </div>
     <div class="card">
       <h3 class="amber">后端自研 Pass 协同机制</h3>
       <ul>
-        <li><strong>后向切片 DCE（Per-Pass Backward-Slice DCE）</strong>：<code>row_parallel</code> 归约 Pass 仅加载参与归约的张量，自动剔除死权重搬运；Softmax 中间 <code>exp</code> 结果自动物化到 16KB VTCM 槽，消除 50% 重复 <code>exp</code> 计算。</li>
-        <li><strong>广播权重自动判定</strong>：<code>dependsOnProgramId()</code> 静态追踪指针是否依赖 <code>program_id</code>，将 RMSNorm/LayerNorm 权重自动一次搬入 VTCM 复用。</li>
+        <li><strong>后向切片 DCE &amp; Softmax VTCM 物化</strong>：归约 Pass 剔除死加载，Softmax 消除 50% 重复 <code>exp</code>。</li>
+        <li><strong>广播权重自动判定 &amp; 均衡 K-Tiling</strong>：<code>dependsOnProgramId()</code> 自动驻留 1D 权重；大 <code>K&gt;4096</code> 自动 3-Chunk 切分（<code>down_proj</code> 从 19.53 ms 降至 5.95 ms）。</li>
       </ul>
     </div>
   </div>
@@ -933,69 +954,58 @@ tile.cube_launch a(%x) b(%w_i8) acc(%acc)
 <!-- ===================================================================== -->
 <!-- SLIDE 11: CODE ORGANIZATION -->
 <!-- ===================================================================== -->
-<section class="slide" data-title="十、代码组织结构与模块职责">
+<section class="slide" data-title="十、代码组织结构与模块化设计">
   <div class="s-hdr">
-    <h2>十、工程代码组织结构（6,910 行清晰分层，零污染历史仓）</h2>
+    <h2>十、工程代码组织结构（模块化 6 单元拆分，零硬编码、零污染）</h2>
     <span class="s-tag">Codebase Structure</span>
   </div>
   <div class="grid-1-2">
     <div class="card">
-      <h3>目录树（<code><workspace>/</code>）</h3>
-<pre><code>flagtree-hexagon-commonir/
-├── <span class="ty">flir/</span>                          <span class="cm"># FLIR PR#80 + 芯片中性扩展</span>
-│   ├── include/mlir-ext/Dialect/CommonIR/
-│   │   ├── IR/CommonIRAttrDefs.td <span class="cm"># +SRAM/Matrix/DMA_IN/OUT</span>
-│   │   ├── IR/CommonIRDialect.h   <span class="cm"># +isOnChipScratchpad 等</span>
-│   │   └── Transforms/Passes.td   <span class="cm"># +keep-for-c-emit 选项</span>
-│   └── lib/Dialect/CommonIR/Transforms/LowerStructs.cpp
-│
-├── <span class="ty">FlagTree/</span>                      <span class="cm"># FlagTree + PR#1421</span>
-│   ├── cmake/FlagTreeOptions.cmake<span class="cm"># 注册 hexagon 后端</span>
-│   └── <span class="fn">third_party/hexagon/</span>       <span class="cm"># ★ 官方 C++ MLIR 后端</span>
-│       ├── include/hexagon/
-│       │   ├── TargetSpec.h       <span class="cm"># 89L  4代芯片参数表</span>
-│       │   ├── Passes.td / .h     <span class="cm"># 97L  3 Pass 声明</span>
-│       ├── lib/
-│       │   ├── TritonToHexagonCommonIRPass.cpp  <span class="cm"># 453L</span>
-│       │   ├── HexagonBundleVtcmHandoffPass.cpp <span class="cm"># 157L</span>
-│       │   └── CommonIRToHexagonCPass.cpp       <span class="cm"># 3438L</span>
-│       ├── tools/flagtree-hexagon-opt.cpp       <span class="cm"># CLI 入口</span>
-│       ├── runtime/
-│       │   ├── hexagon_rt_abi.h         <span class="cm"># 118L 纯 C ABI</span>
-│       │   ├── hexagon_isa_ops.h        <span class="cm"># 671L 纯 ISA 原语</span>
-│       │   ├── flagtree_hexagon_rt.cpp  <span class="cm"># 554L Layer-1 运行时</span>
-│       │   └── build_rt.sh              <span class="cm"># Layer-1 编译脚本</span>
-│       ├── backend/
-│       │   ├── compiler.py              <span class="cm"># 170L 驱动+二进制审计</span>
-│       │   ├── triton_jit.py            <span class="cm"># 285L Python @triton.jit</span>
-│       │   ├── bench_qcs8550_phase2.py  <span class="cm"># 451L Phase2 实机套件</span>
-│       │   └── bench_qcs8550_phase3.py  <span class="cm"># 358L Phase3 实机套件</span>
-│       └── test/                        <span class="cm"># 14 个 MLIR FileCheck lit</span>
-└── <span class="ty">build/</span>                         <span class="cm"># flagtree-hexagon-opt + .so</span></code></pre>
+      <h3>目录树（对齐 FlagTree 官方后端规范）</h3>
+<pre><code><span class="ty">flir/</span>  <span class="cm"># 硬件无关公共 IR（仅 ~10 行 keep-for-c-emit 扩展）</span>
+└── include &amp; lib/Dialect/CommonIR/Transforms/LowerStructs
+
+<span class="ty">FlagTree/</span>
+├── cmake/FlagTreeOptions.cmake   <span class="cm"># 3 处最小注册 FLAGTREE_BACKEND=hexagon</span>
+└── <span class="fn">third_party/hexagon/</span>          <span class="cm"># ★ 自包含纯 CommonIR Hexagon 后端</span>
+    ├── README.md &amp; CMakeLists.txt
+    ├── include/hexagon/          <span class="cm"># TargetSpec.h (4代), Passes.td/.h</span>
+    ├── lib/                      <span class="cm"># 模块化 C++ MLIR 编译器（6 单元）</span>
+    │   ├── TritonToHexagonCommonIRPass.cpp
+    │   ├── HexagonBundleVtcmHandoffPass.cpp
+    │   ├── HexagonEmitterCommon.h    <span class="cm"># 1125L 公共分析+SSA引擎</span>
+    │   ├── EmitElemAndRow.cpp        <span class="cm">#  912L Topology A &amp; B</span>
+    │   ├── EmitHmxAndFlash.cpp       <span class="cm">#  910L Topology C &amp; D</span>
+    │   ├── EmitQuantAndAttn.cpp      <span class="cm"># 1386L Topology E, F &amp; G</span>
+    │   ├── EmitGenericLoop.cpp       <span class="cm">#  180L Topology H (scf.for)</span>
+    │   └── CommonIRToHexagonCPass.cpp<span class="cm">#  185L 精简 Pass 驱动</span>
+    ├── tools/flagtree-hexagon-opt.cpp
+    ├── runtime/                  <span class="cm"># abi + isa_ops (883L) + Layer-1 rt</span>
+    ├── backend/                  <span class="cm"># compiler / hexagon_backend / driver / triton_jit</span>
+    ├── scripts/build_and_test.sh <span class="cm"># 一键编译 + 21 Lit + 4代审计导出</span>
+    ├── test/                     <span class="cm"># 21 个 MLIR FileCheck Lit 测试</span>
+    └── benchmarks/               <span class="cm"># Phase 2–5 QCS8550 实机套件</span></code></pre>
     </div>
     <div class="col">
       <div class="card">
-        <h3 class="purple"><code>CommonIRToHexagonCPass.cpp</code> 内部模块划分（3,438 行）</h3>
+        <h3 class="purple">模块化 C++ Emitter 分层职责（彻底告别单文件巨石）</h3>
         <table>
-          <thead><tr><th>内部组件</th><th>核心职责</th><th>复用关系</th></tr></thead>
+          <thead><tr><th>模块单元</th><th>核心职责</th><th>复用关系</th></tr></thead>
           <tbody>
-            <tr><td><strong>1. <code>StructRegistry</code></strong></td><td>收集 <code>!tile.struct/!tile.array</code>，发射对齐结构体 + <code>static_assert</code></td><td>被 <code>elem_1d</code> / <code>row_parallel</code> 共享</td></tr>
-            <tr><td><strong>2. <code>HvxSsaEmitter</code></strong></td><td>纯生成 SSA→HVX(U=1/4) + 冷标量尾；维护 <code>SF/QF32</code> 状态机与 <code>lazyVecLoad</code></td><td><strong>被全部 5 大拓扑共享</strong>（含 MatMul / Quant Epilogue！）</td></tr>
-            <tr><td><strong>3. <code>analyzeStage</code></strong></td><td>解析 PR#1421 GEP、VTCM Handoff、<code>cubeCount</code>、<code>quantMode</code> 与输入/输出</td><td>统一前端分析入口</td></tr>
-            <tr><td><strong>4. <code>emitElem1DKernel</code></strong></td><td>4T 双缓冲 UDMA + U=4/U=1 + 冷尾标量</td><td>Topology A</td></tr>
-            <tr><td><strong>5. <code>emitRowParallelKernel</code></strong></td><td>多 Pass 归约 + 切片 DCE + <code>exp</code> VTCM 缓存 + 多算子 Bundle 驻留</td><td>Topology B</td></tr>
-            <tr><td><strong>6. <code>emitCubeGemmKernel</code></strong></td><td>5T 异步 HMX + Ping-Pong B + U=4 融合 SSA Epilogue</td><td>Topology C</td></tr>
-            <tr><td><strong>7. <code>emitFlashAttnPrefillKernel</code></strong></td><td>2-Head Q/Kᵀ/V 打包 + 单调代际环 <code>QKᵀ/Softmax/PV/O_acc</code></td><td>Topology D</td></tr>
-            <tr><td><strong>8. <code>emitQuantMatmulKernel</code></strong></td><td>L1D 激活量化 + 4T L2-bypass UDMA 权重流 + <code>vrmpy</code> + U=1/4 SSA Epilogue</td><td>Topology E (`Q8_0` / `W4A16`)</td></tr>
+            <tr><td><strong><code>HexagonEmitterCommon.h</code></strong></td><td><code>StructRegistry</code>（PR#1421）、<code>HvxSsaEmitter</code>（SF/QF32 状态机）、<code>analyzeStage</code></td><td>被全部 4 个 <code>Emit*.cpp</code> 共享</td></tr>
+            <tr><td><strong><code>EmitElemAndRow.cpp</code></strong></td><td>Topology A（4T UDMA 1D）+ Topology B（多 Pass 归约 + VTCM Handoff）</td><td>覆盖向量/规约/Bundle 融合</td></tr>
+            <tr><td><strong><code>EmitHmxAndFlash.cpp</code></strong></td><td>Topology C（5T 异步 HMX）+ Topology D（FlashAttention Prefill 无锁环）</td><td>覆盖 FP16 矩阵与 Prefill 注意力</td></tr>
+            <tr><td><strong><code>EmitQuantAndAttn.cpp</code></strong></td><td>Topology E（统一 W4A16/Q8_0 Decode+Hybrid-HMX+Residual）、F（GQA Decode）、G（QK-Norm+RoPE+KV）</td><td>覆盖 Qwen3-4B 全套核心大算子</td></tr>
+            <tr><td><strong><code>EmitGenericLoop.cpp</code></strong></td><td>Topology H（通用 <code>scf.for</code> + <code>iter_args</code> + <code>scf.yield</code> 循环体与尾后 SSA 下沉）</td><td>零模板覆盖新循环算子</td></tr>
+            <tr><td><strong><code>CommonIRToHexagonCPass.cpp</code></strong></td><td>仅 185 行 Pass 驱动：收集 Stage、分发 8 大拓扑、写 <code>output-file</code></td><td>PR 评审极易阅读</td></tr>
           </tbody>
         </table>
       </div>
       <div class="card">
-        <h3 class="green">核心边界守护（为什么代码极易维护与扩展）</h3>
+        <h3 class="green">工程规范与卫生保障</h3>
         <ul>
-          <li><strong>增量编译仅 3 秒</strong>：独立目标 <code>ninja flagtree-hexagon-opt</code>，无需重编整个 LLVM/Triton。</li>
-          <li><strong>新增融合算子 0 代码改动</strong>：新增任意激活/逐元素组合直接由 <code>HvxSsaEmitter</code> 自动支持。</li>
-          <li><strong>独立工作区隔离</strong>：完全独立于 <code>flagmega8550</code> / <code>hexagon8550</code> / <code>commonir-cpu</code>，零污染。</li>
+          <li><strong>增量编译仅 3 秒</strong>：独立目标 <code>ninja flagtree-hexagon-opt</code>，零警告（<code>-Werror</code>）通过。</li>
+          <li><strong>零硬编码 / 零缓存</strong>：全链路环境变量驱动（<code>HEXAGON_TOOLS_ROOT</code> / <code>LLVM_DIR</code>），0 本机路径残留，12/12 重构后二进制体积逐字节一致。</li>
         </ul>
       </div>
     </div>
@@ -1005,68 +1015,128 @@ tile.cube_launch a(%x) b(%w_i8) acc(%acc)
 <!-- ===================================================================== -->
 <!-- SLIDE 12: BUILD, TEST & AUDIT PIPELINE -->
 <!-- ===================================================================== -->
-<section class="slide" data-title="十一、编译构建、单测与二进制审计门禁">
+<section class="slide" data-title="十一、编译构建、21 Lit 与审计门禁">
   <div class="s-hdr">
-    <h2>十一、端到端编译、FileCheck 单测与自动化二进制审计门禁</h2>
-    <span class="s-tag">Engineering Quality</span>
+    <h2>十一、原生构建、21/21 FileCheck 单测与 4 代二进制审计门禁</h2>
+    <span class="s-tag">Build &amp; Quality Gates</span>
   </div>
   <div class="grid-2">
     <div class="col">
       <div class="card">
-        <h3>1. 端到端编译流水线（<code>backend/compiler.py</code>）</h3>
-<pre><code><span class="cm"># Step 1: 官方 C++ MLIR 4-Pass Lowering</span>
-flagtree-hexagon-opt &lt;kernel.mlir&gt; \
-  --tile-lower-structs=<span class="str">"keep-for-c-emit=true"</span> \
-  --triton-to-hexagon-commonir=<span class="str">"target=v73-noieee"</span> \
-  --hexagon-bundle-vtcm-handoff=<span class="str">"target=v73-noieee"</span> \
-  --commonir-to-hexagon-c=<span class="str">"target=v73-noieee async-hmx=true output-file=out.cpp"</span>
+        <h3>1. 一键构建与全量验证（<code>scripts/build_and_test.sh</code>）</h3>
+<pre><code><span class="cm"># 方式一：原生 CMake (FLAGTREE_BACKEND=hexagon 自动启用)</span>
+cmake -G Ninja -S FlagTree -B build \
+  -DCMAKE_BUILD_TYPE=TritonRelBuildWithAsserts \
+  -DFLAGTREE_BACKEND=hexagon \
+  -DLLVM_DIR=$LLVM_DIR -DMLIR_DIR=$MLIR_DIR
+ninja -C build flagtree-hexagon-opt
 
-<span class="cm"># Step 2: 零 QuRT / 零 HAP 头文件隔离交叉编译</span>
-hexagon-clang++ -O3 -std=c++17 -fPIC -shared \
-  -mv73 -mhvx -mhvx-length=128B -mhmx \
-  -I third_party/hexagon/runtime \  <span class="cm"># 仅 abi + isa_ops!</span>
-  out.cpp -o libfthx_kernel.so
+<span class="cm"># 方式二：一键脚本（编译 + 21 Lit + 12算子导出 + 20组4代审计）</span>
+HEXAGON_TOOLS_ROOT=/path/to/HEXAGON_TOOLS/Tools \
+  ./FlagTree/third_party/hexagon/scripts/build_and_test.sh --with-dsp
 
-<span class="cm"># Step 3: 自动化硬核二进制审计门禁 (Fail-Fast)</span>
+<span class="cm"># 强制二进制审计门禁 (Fail-Fast)：</span>
 <span class="cm">#  [Gate A] hexagon-llvm-objdump: 0 禁用 IEEE HVX / vcvt</span>
 <span class="cm">#  [Gate B] hexagon-nm -u: 0 qurt_* / HAP_* / malloc / hexkl</span></code></pre>
       </div>
       <div class="card">
-        <h3 class="amber">关键工程避坑记录（已固化进构建）</h3>
+        <h3 class="amber">5 级验证门禁体系（确保提交即上线）</h3>
         <ul>
-          <li><strong>LLVM 22 ABI 匹配</strong>：预编译 LLVM 开启了 <code>LLVM_ENABLE_ASSERTIONS=ON</code>，CMake 必须使用 <code>TritonRelBuildWithAsserts</code>（禁止 <code>-DNDEBUG</code>），否则 <code>DenseMap</code> 布局错位导致堆破坏。</li>
-          <li><strong>QCS8550 FastRPC 16B 描述符</strong>：每槽 16B 为 <code>[0..3]=fd, [4..7]=pad, [8..15]=uint64_t offset</code>；<code>ADSP_LIBRARY_PATH</code> 用分号 <code>;</code> 分隔；全量测试放入单次持久化 <code>HexagonSession</code>（避免 DSP 频繁冷启）。</li>
+          <li><strong>L1 Host Lit</strong>：21/21 MLIR FileCheck（无需 Hexagon SDK，1 秒跑完）。</li>
+          <li><strong>L2 模拟器对拍</strong>：<code>hexagon-sim -mv73</code> 逐位验证无 <code>vcvt</code> 转换、<code>vdeal</code> 树、Base-2 <code>exp</code>。</li>
+          <li><strong>L3 二进制强审计</strong>：12/12 FlagMega Bundle <code>.so</code> 全绿（<code>ieee=0, forbid=[]</code>）。</li>
+          <li><strong>L4 四代跨代编译</strong>：5 类代表算子 × 4 代目标（<code>v73-noieee/ieee/v79/v81</code>）= <strong>20/20 PASS</strong>。</li>
+          <li><strong>L5 QCS8550 实机</strong>：单会话 <code>flock</code> 串行跑测 + NumPy FP32 逐项精度断言。</li>
         </ul>
       </div>
     </div>
     <div class="col">
       <div class="card">
-        <h3 class="green">2. 14/14 MLIR FileCheck Lit 测试矩阵（全部 PASS）</h3>
+        <h3 class="green">2. 21/21 MLIR FileCheck Lit 测试矩阵（全部 PASS）</h3>
         <table>
           <thead><tr><th>类别</th><th>FileCheck 测试文件</th><th>验证重点</th></tr></thead>
           <tbody>
-            <tr><td>Elementwise</td><td><code>test_triton_swiglu_auto_subtile</code><br><code>test_gelu_tanh</code> / <code>test_blind_polycom</code></td><td>自动子分块、<code>v_tanh/v_exp/v_rcp</code>、任意盲测 SSA、冷尾隔离</td></tr>
-            <tr><td>Row-Parallel &amp; Bundle</td><td><code>test_softmax_row_parallel</code><br><code>test_layernorm_row_parallel</code><br><code>test_bundle_rmsnorm_residual_vtcm</code></td><td>多 Pass 归约、VTCM <code>exp</code> 缓存、PR#1421 结构体与 VTCM Handoff</td></tr>
-            <tr><td>HMX GEMM</td><td><code>test_gemm_hmx_pure_bias</code><br><code>test_gemm_hmx_fused_silu</code><br><code>test_gemm_hmx_fused_gelu</code></td><td>5th HMX 异步、Ping-Pong B、编译器纯生成任意融合 Epilogue</td></tr>
-            <tr><td>FlashAttn</td><td><code>test_flash_attn_prefill</code></td><td>双 <code>tt.dot</code> 自动识别、<code>Kᵀ</code> 转置、0-<code>vcvt</code> <code>P→HMX</code>、无锁异步环</td></tr>
-            <tr><td>Quantized</td><td><code>test_quant_q8_0_bias</code> / <code>_silu</code><br><code>test_quant_w4a16_bias</code> / <code>_silu</code></td><td><code>vrmpy_VbVb</code> / <code>vrmpy_VubRb</code>、L1D 激活、融合 SSA Epilogue</td></tr>
+            <tr><td>Elementwise (5)</td><td><code>swiglu_auto_subtile</code> / <code>gelu_tanh</code> / <code>blind_polycom</code> / <code>vec_add</code> / <code>vec_mul</code></td><td>自动子分块、<code>v_tanh/v_exp/v_rcp</code>、任意盲测 SSA、冷尾隔离</td></tr>
+            <tr><td>Row &amp; Bundle (4)</td><td><code>softmax</code> / <code>layernorm</code> / <code>rmsnorm</code> / <code>bundle_rmsnorm_residual_vtcm</code></td><td>多 Pass 归约、VTCM <code>exp</code> 缓存、PR#1421 结构体与 VTCM Handoff</td></tr>
+            <tr><td>HMX &amp; Flash (4)</td><td><code>gemm_hmx_pure_bias</code> / <code>_silu</code> / <code>_gelu</code> / <code>flash_attn_prefill</code></td><td>5th HMX 异步、Ping-Pong B、0-<code>vcvt</code> <code>P→HMX</code>、无锁异步环</td></tr>
+            <tr><td>Quantized (5)</td><td><code>q8_0_bias[_silu]</code> / <code>w4a16_bias[_silu|_residual]</code></td><td><code>vrmpy</code> + Hybrid-HMX + K-Tiling + 融合 Bias/SiLU/2D Residual</td></tr>
+            <tr><td>LLM &amp; Loop (3)</td><td><code>gqa_decode_attn</code> / <code>qknorm_rope_kv</code> / <code>generic_scf_loop</code></td><td><code>vdeal</code> 树 GQA Decode、0-<code>vcvt</code> RoPE+KV、通用 <code>scf.for</code></td></tr>
           </tbody>
         </table>
       </div>
       <div class="card">
-        <h3 class="cyan">3. 二进制审计全绿战绩</h3>
-        <p><strong>16/16</strong> QCS8550 Layer-2 算子 <code>.so</code> + <strong>8/8</strong> 四代交叉编译产物全部通过严格门禁：<strong>0 禁用 IEEE HVX/vcvt、0 <code>qurt_*</code>、0 <code>HAP_*</code>、0 <code>malloc</code>、0 <code>hexkl</code></strong>。</p>
+        <h3 class="cyan">3. 关键工程避坑已全部固化</h3>
+        <p>LLVM 22 <code>TritonRelBuildWithAsserts</code> ABI 匹配、<code>ADSP_LIBRARY_PATH</code> 分号分隔、UDMA <code>order=0</code> 双描述符等待、VTCM vs L1D BSS 标量读避坑全部沉淀在脚本与 Pass 中。</p>
       </div>
     </div>
   </div>
 </section>
 
 <!-- ===================================================================== -->
-<!-- SLIDE 13: FULL QCS8550 BENCHMARK SCORECARD -->
+<!-- SLIDE 13: COMMONIR <-> HEXAGON INTEGRATION & FLAGMEGA ASSET REUSE -->
 <!-- ===================================================================== -->
-<section class="slide" data-title="十二、Phase 1–3 QCS8550 全量实机成绩单">
+<section class="slide" data-title="十二、CommonIR 集成与 FlagMega 资产复用">
   <div class="s-hdr">
-    <h2>十二、Phase 1–3 全量 QCS8550 真机成绩单（全 5 大拓扑）</h2>
+    <h2>十二、CommonIR ↔ Hexagon 最小侵入集成 &amp; 独立 FlagMega 资产复用</h2>
+    <span class="s-tag">Integration &amp; Reuse</span>
+  </div>
+  <div class="grid-2">
+    <div class="col">
+      <div class="card">
+        <h3 class="cyan">1. FlagTree / FLIR 标准分层（与 Ascend / NVIDIA / TileIR 同构）</h3>
+        <table>
+          <thead><tr><th>仓库 / 目录</th><th>职责边界</th><th>改动量</th></tr></thead>
+          <tbody>
+            <tr><td><strong><code>flir/</code></strong>（独立公共 IR 仓）</td><td>硬件无关 <code>tile.*</code> Dialect；新增 <code>--tile-lower-structs="keep-for-c-emit=true"</code>（CPU/DSP 通用）</td><td><strong>~10 行</strong></td></tr>
+            <tr><td><strong><code>FlagTree/cmake/FlagTreeOptions.cmake</code></strong></td><td>注册 <code>FLAGTREE_BACKEND=hexagon</code> 自动开启 CommonIR 与 <code>third_party/hexagon</code></td><td><strong>3 处</strong></td></tr>
+            <tr><td><strong><code>FlagTree/third_party/hexagon/</code></strong></td><td>全部 Hexagon 专属 C++ Pass、ISA 原语、Runtime、Python 后端、Lit 与基准</td><td><strong>自包含 100%</strong></td></tr>
+            <tr><td><strong>独立 <code>FlagMega</code> 仓库</strong></td><td><strong>零修改、零源码耦合</strong>；作为外部运行时消费编译产出的资产包</td><td><strong>0 行</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3 class="green">2. 为什么编译与运行时能做到彻底解耦？</h3>
+        <ul>
+          <li>编译期（<code>flagtree-hexagon-opt</code> + <code>compiler.py</code> + 21 Lit）<strong>完全不依赖 FlagMega</strong>，纯 LLVM/MLIR + Hexagon Tools 即可产出独立 <code>.so</code>。</li>
+          <li>运行期通过 <code>hexagon_backend.py</code> 导出标准 <strong><code>flagmega_asset_bundle/</code></strong>（含 <code>manifest.json</code> + SHA256 + 审计标签 + Layer-2 <code>.so</code> + Layer-1 <code>libflagtree_hexagon_rt.so</code>）。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h3 class="amber">3. FlagMega 资产复用桥接流程（即插即用）</h3>
+<pre><code><span class="cm"># Step A: FlagTree CommonIR 侧导出并强审计 12 算子资产包</span>
+python3 FlagTree/third_party/hexagon/backend/hexagon_backend.py \
+  --target v73-noieee --out build/flagmega_asset_bundle
+
+<span class="cm"># 产出结构 (flagmega_asset_bundle/):</span>
+<span class="cm">#  ├── manifest.json            (12 算子 ABI、SHA256、ieee=0 审计声明)</span>
+<span class="cm">#  ├── libflagtree_hexagon_rt.so (Layer-1 调度壳，挂入 HexagonSession)</span>
+<span class="cm">#  ├── kernels/libfthx_*.so      (12 个纯 ISA Layer-2 算子二进制)</span>
+<span class="cm">#  └── generated_cpp/*.cpp       (可审阅 C++17 源码)</span>
+
+<span class="cm"># Step B: 独立 FlagMega 侧通过 HexagonBundleDriver 直接复用</span>
+<span class="kw">from</span> driver <span class="kw">import</span> HexagonBundleDriver
+<span class="kw">with</span> HexagonBundleDriver(<span class="str">"/path/to/flagmega_asset_bundle"</span>) <span class="kw">as</span> drv:
+    drv.launch(<span class="str">"quant_w4a16_bias_residual"</span>, [bX, bWq, bWs, bB, bRes, bY, bD])</code></pre>
+      </div>
+      <div class="card">
+        <h3 class="purple">双向协同收益</h3>
+        <ul>
+          <li><strong>对 FlagMega</strong>：无需为每个新算子/新融合手写微核，直接按需复用 FlagTree CommonIR 自动生成并审计过的纯 ISA <code>.so</code>（已实机跑通 Qwen3-4B 全层）。</li>
+          <li><strong>对 FlagTree</strong>：借助 FlagMega 成熟的 <code>HexagonSession</code> / FastRPC 通道，立刻完成真机验证与产品落地，两边独立迭代、互不阻塞。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- SLIDE 14: FULL QCS8550 BENCHMARK SCORECARD (PHASE 1-5) -->
+<!-- ===================================================================== -->
+<section class="slide" data-title="十三、Phase 1–5 全量算子实机成绩单">
+  <div class="s-hdr">
+    <h2>十三、Phase 1–5 全量 QCS8550 实机算子成绩单（全 8 大拓扑）</h2>
     <span class="s-tag">Live Silicon Results</span>
   </div>
   <div class="card" style="flex:1;">
@@ -1078,81 +1148,89 @@ hexagon-clang++ -O3 -std=c++17 -fPIC -shared \
           <th>实机延迟</th>
           <th>实机性能（带宽 / 算力）</th>
           <th>精度 (`max_err`)</th>
-          <th>架构与优化亮点</th>
+          <th>关键优化与对照亮点</th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td><span class="pill c">elem_1d</span></td>
-          <td>@triton.jit SwiGLU+Bias+Res (524,288)</td>
-          <td class="num-cell">247.68 µs</td>
-          <td class="num-cell hi">42.34 GB/s (229× scalar)</td>
-          <td class="num-cell">2.86e-6</td>
-          <td>16384→4096 自动子分块 + 3步残差牛顿（精度↑33.5×）</td>
+          <td><span class="pill c">A elem_1d</span></td>
+          <td>SwiGLU+Bias+Res (524K) / 盲测 PolyCom (500,003)</td>
+          <td class="num-cell">247.7 / 162.3 µs</td>
+          <td class="num-cell hi">42.34 / 36.97 GB/s</td>
+          <td class="num-cell">2.86e-6 / 8.34e-7</td>
+          <td>较标量 <strong>229×</strong>；0 改编译器盲测 + 素数冷尾</td>
         </tr>
         <tr>
-          <td><span class="pill c">elem_1d</span></td>
-          <td>盲测 PolyCom (N=500,003 素数)</td>
-          <td class="num-cell">162.28 µs</td>
-          <td class="num-cell hi">36.97 GB/s</td>
-          <td class="num-cell">8.34e-7</td>
-          <td>0 行编译器修改；冷尾 11 元素 `err=4.77e-7`</td>
+          <td><span class="pill g">B row_bundle</span></td>
+          <td>LayerNorm / <strong>Bundled RMSNorm → Residual (128×2560)</strong></td>
+          <td class="num-cell hi">62.1 / 73.2 µs</td>
+          <td class="num-cell hi">42.54 / 53.84 GB/s</td>
+          <td class="num-cell">1.19e-6 / 9.54e-7</td>
+          <td>PR#1421 指针重定位 + 跨算子 VTCM 零 DDR 往返</td>
         </tr>
         <tr>
-          <td><span class="pill g">row_parallel</span></td>
-          <td>@triton.jit LayerNorm (128×2560)</td>
-          <td class="num-cell">62.10 µs</td>
-          <td class="num-cell hi">42.54 GB/s</td>
-          <td class="num-cell">1.19e-6</td>
-          <td>自动广播权重驻留 + 后向切片 DCE</td>
+          <td><span class="pill a">C cube_gemm</span></td>
+          <td><strong>Pure-ISA HMX MatMul+Bias (1024³ / 1024×2560²)</strong></td>
+          <td class="num-cell hi">297.1 µs / 2.16 ms</td>
+          <td class="num-cell hi">7.228 / 6.225 TFLOPS</td>
+          <td class="num-cell">rel 3.7e-4</td>
+          <td>5th 异步 HMX（较同步 +25.5%）；0 <code>hexkl</code></td>
         </tr>
         <tr>
-          <td><span class="pill g">row_bundle</span></td>
-          <td><strong>Bundled RMSNorm → Residual (128×2560)</strong></td>
-          <td class="num-cell hi">73.22 µs</td>
-          <td class="num-cell hi">53.84 GB/s</td>
-          <td class="num-cell">9.54e-7</td>
-          <td>PR#1421 <code>x_view.base</code> 重定位 + 跨算子 VTCM 零 DDR 往返</td>
-        </tr>
-        <tr>
-          <td><span class="pill a">cube_gemm</span></td>
-          <td><strong>Pure-ISA HMX MatMul+Bias (1024³)</strong></td>
-          <td class="num-cell hi">297.1 µs</td>
-          <td class="num-cell hi">7.228 TFLOPS</td>
-          <td class="num-cell">~1e-3 (FP16)</td>
-          <td>0 hexkl；5th 异步 HMX；512³ 达 6.484 TFLOPS</td>
-        </tr>
-        <tr>
-          <td><span class="pill a">cube_gemm</span></td>
-          <td>HMX MatMul+Bias / SiLU / GELU (1024×2560²)</td>
-          <td class="num-cell">2.16 / 3.38 / 3.85 ms</td>
-          <td class="num-cell hi-a">6.23 / 3.98 / 3.49 TFLOPS</td>
-          <td class="num-cell">~1e-3 (FP16)</td>
-          <td>全在线 A+B Ping-Pong 打包 + 零微核任意融合 Epilogue</td>
-        </tr>
-        <tr>
-          <td><span class="pill r">flash_attn</span></td>
+          <td><span class="pill r">D flash_attn</span></td>
           <td><strong>FlashAttention Prefill (H=8, S=1024, D=128)</strong></td>
           <td class="num-cell hi">2.185 ms (Causal)<br>3.353 ms (Full)</td>
-          <td class="num-cell hi">1.966 TFLOPS (full-eq)<br>1.281 TFLOPS (Full)</td>
+          <td class="num-cell hi">1.966 TFLOPS (eq)<br>1.281 TFLOPS</td>
           <td class="num-cell">3.95e-4<br>2.46e-5</td>
-          <td>0 中间 S/P DDR + 5级 <code>vshuff</code> Kᵀ + 0-<code>vcvt</code> P→HMX + deg-3 <code>exp2</code></td>
+          <td>0 中间 S/P DDR + 5级 <code>vshuff</code> Kᵀ + 0-<code>vcvt</code> P→HMX</td>
         </tr>
         <tr>
-          <td><span class="pill g">quant_q8_0</span></td>
-          <td><strong>Q8_0+Bias+SiLU (Qwen3 9728×2560, M=1 / 4)</strong></td>
-          <td class="num-cell hi">537.1 µs / 756.5 µs</td>
-          <td class="num-cell hi">49.43 GB/s / 263.4 GOPS</td>
-          <td class="num-cell">2.62e-6</td>
-          <td>L1D 激活 + 4T L2-bypass UDMA + 0 µs 融合 SiLU 开销</td>
+          <td><span class="pill g">E quant_dec</span></td>
+          <td><strong>Q8_0 / W4A16+Bias+SiLU (9728×2560, M=1)</strong></td>
+          <td class="num-cell hi">537.1 / 301.1 µs</td>
+          <td class="num-cell hi">49.43 / 46.82 GB/s</td>
+          <td class="num-cell">2.62e-6 / 2.86e-6</td>
+          <td>L1D BSS（<strong>5.9–12.8×</strong>）+ UDMA L2-bypass（<strong>2.52×</strong> vs l2fetch）</td>
         </tr>
         <tr>
-          <td><span class="pill g">quant_w4a16</span></td>
-          <td><strong>W4A16+Bias+SiLU (Qwen3 2560² / 9728×2560)</strong></td>
-          <td class="num-cell hi">93.2 µs / 301.1 µs</td>
-          <td class="num-cell hi">46.82 GB/s (M=1)<br>335.5 GOPS (M=4)</td>
-          <td class="num-cell">2.62e-6</td>
-          <td>3 指令无符号 4b 解包 + <code>vrmpy_VubRb</code>；比 Q8_0 快 <strong>1.81×</strong></td>
+          <td><span class="pill g">E hybrid_hmx</span></td>
+          <td><strong>W4A16 Hybrid-HMX Bias / SiLU (512×9728×2560)</strong></td>
+          <td class="num-cell hi">3.884 / 5.372 ms</td>
+          <td class="num-cell hi">6.566 / 4.747 TFLOPS</td>
+          <td class="num-cell">2.48e-3 / 2.91e-3</td>
+          <td>同份权重零转置反量化 + UDMA <code>w_stage</code>（达裸 FP16 HMX <strong>90.8%</strong>！）</td>
+        </tr>
+        <tr>
+          <td><span class="pill g">E hybrid_res</span></td>
+          <td><strong>W4A16 Hybrid-HMX+Bias+Res (512×2560×9728)</strong></td>
+          <td class="num-cell hi">6.218 ms (纯Bias 5.95)</td>
+          <td class="num-cell hi">4.101 / 4.289 TFLOPS</td>
+          <td class="num-cell">4.02e-3 / 3.99e-3</td>
+          <td>均衡 3-Chunk K-Tiling（<strong>3.29×</strong>）+ 2D Residual 融合</td>
+        </tr>
+        <tr>
+          <td><span class="pill c">F gqa_decode</span></td>
+          <td><strong>GQA Decode (32Q/8KV, D=128, L=1024 / 2048)</strong></td>
+          <td class="num-cell hi">229.6 / 452.0 µs</td>
+          <td class="num-cell hi">18.41 / 18.63 GB/s</td>
+          <td class="num-cell">1.46e-5 / 8.51e-6</td>
+          <td>4-tok <code>vdeal</code> 树规约（0 <code>vextract</code>）+ 直乘 <code>Vhf×Vhf</code>（<strong>3.64×</strong>）</td>
+        </tr>
+        <tr>
+          <td><span class="pill a">G qknorm_rope</span></td>
+          <td><strong>Fused QK-Norm + NeoX RoPE + KV Append</strong></td>
+          <td class="num-cell hi">4.13 µs (S=1)<br>2.731 ms (S=512)</td>
+          <td class="num-cell">4 算子合 1</td>
+          <td class="num-cell">q=9.5e-7<br>kv_f16=0.00</td>
+          <td>0 <code>vcvt</code>；Prefill 头外层连续写 + <code>l2fetch_2d</code></td>
+        </tr>
+        <tr>
+          <td><span class="pill p">H scf.for</span></td>
+          <td><strong>通用 <code>scf.for</code> sum_k(silu(X)*W)+B (K=8, C=16384)</strong></td>
+          <td class="num-cell hi">58.18 µs</td>
+          <td class="num-cell hi">20.28 GB/s</td>
+          <td class="num-cell">1.81e-5</td>
+          <td><strong>0 算子模板</strong>，任意 <code>scf.for + iter_args</code> 直接 4T HVX 生成</td>
         </tr>
       </tbody>
     </table>
@@ -1160,33 +1238,87 @@ hexagon-clang++ -O3 -std=c++17 -fPIC -shared \
 </section>
 
 <!-- ===================================================================== -->
-<!-- SLIDE 14: SUMMARY & PHASE 4 ROADMAP -->
+<!-- SLIDE 15: QWEN3-4B E2E PREFILL + DECODE RESULTS (PHASE 4 -> 5) -->
 <!-- ===================================================================== -->
-<section class="slide" data-title="十三、总结与下一阶段演进路线">
+<section class="slide" data-title="十四、Qwen3-4B 端到端 Prefill+Decode 实测">
   <div class="s-hdr">
-    <h2>十三、架构价值总结与 Phase 4 演进路线</h2>
-    <span class="s-tag">Summary &amp; Next</span>
+    <h2>十四、Qwen3-4B W4A16 单层端到端实测（同份权重，FlagMega Bundle 加载）</h2>
+    <span class="s-tag">Qwen3-4B E2E</span>
   </div>
   <div class="grid-2">
     <div class="col">
       <div class="card">
-        <h3 class="green">已验证的核心架构护城河</h3>
+        <h3 class="green">1. Phase 4 → Phase 5 端到端性能跃升（36 层推算）</h3>
+        <table>
+          <thead><tr><th>Qwen3-4B W4A16 场景</th><th>Phase 4 (14 ops)</th><th><strong>Phase 5 融合 (10 ops)</strong></th><th>端到端精度</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Decode (L=128)</strong></td><td class="num-cell">1.432 ms (19.4 tok/s)</td><td class="num-cell hi">1.367 ms (20.3 tok/s)</td><td>—</td></tr>
+            <tr><td><strong>Decode (L=512)</strong></td><td class="num-cell">1.508 ms (18.4 tok/s)</td><td class="num-cell hi">1.451 ms (19.1 tok/s)</td><td class="num-cell hi">cos = 0.999931</td></tr>
+            <tr><td><strong>Decode (L=1024)</strong></td><td class="num-cell">1.675 ms (16.6 tok/s)</td><td class="num-cell hi">1.601 ms (17.4 tok/s)</td><td>—</td></tr>
+            <tr><td><strong>Decode (L=2048)</strong></td><td class="num-cell">1.906 ms (14.6 tok/s)</td><td class="num-cell hi">1.857 ms (15.0 tok/s)</td><td>—</td></tr>
+            <tr><td><strong>Prefill (S=512)</strong></td><td class="num-cell">32.13 ms (442.7 tok/s)</td><td class="num-cell hi">29.30 ms (485.5 tok/s)</td><td>单算子 ≤ 4.02e-3</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3 class="cyan">2. 关键架构收益分解（为什么能破 20 tok/s &amp; 485 tok/s）</h3>
         <ul>
-          <li><strong>真正的纯生成通用编译</strong>：从标准 Python <code>@triton.jit</code> 或显式 CommonIR 出发，经过官方 C++ MLIR 4-Pass 管线直出 C++17，任意融合算子零微核自动编译。</li>
-          <li><strong>彻底解耦的双层架构</strong>：Layer-1（18.9 KB）独占 QuRT/HAP/线程池/HMX 异步线程；Layer-2 算子 100% 纯 ISA，零 OS 依赖、零禁用指令，可无缝落地 FastRPC 与 QNN HTP。</li>
-          <li><strong>逼近硬件物理极限的实机性能</strong>：QCS8550 实机跑出 <strong>7.228 TFLOPS</strong> HMX、<strong>53.84 GB/s</strong> VTCM Handoff、<strong>49.43 GB/s</strong> Q8_0 Decode、<strong>93 µs / 335.5 GOPS</strong> W4A16、<strong>2.185 ms</strong> FlashAttention Prefill。</li>
-          <li><strong>面向未来芯片的代际扩展性</strong>：已验证 <code>v73-noieee / v73-ieee / v79 / v81</code> 四代无缝切换。</li>
+          <li><strong>QKV 融合 + 零拷贝 dmabuf 偏移</strong>：Decode 省 <code>43.6 µs/层</code>，Prefill 省 <code>0.70 ms/层</code>。</li>
+          <li><strong>编译器生成 W4A16+2D Residual</strong>：<code>o_proj</code>/<code>down_proj</code> 消除 2 次独立 <code>res_add</code> 访存与 dispatch。</li>
+          <li><strong>Fast Base-2 4阶 <code>exp</code> + 2步 <code>rcp</code></strong>：<code>gate_silu</code> 从 <code>4.42 → 4.75 TFLOPS</code>；<strong>3-Chunk K-Tiling</strong> 将 <code>down_proj</code> 从 <code>19.53 → 5.95 ms</code>（3.29×）。</li>
         </ul>
       </div>
     </div>
     <div class="col">
       <div class="card">
-        <h3 class="cyan">Phase 4 推荐演进方向</h3>
+        <h3 class="amber">3. Decode @ L=1024 算子耗时拆解（1.601 ms/层）</h3>
+        <table>
+          <thead><tr><th>算子（10 次 Dispatch）</th><th>耗时 (µs)</th><th>占比</th></tr></thead>
+          <tbody>
+            <tr><td><code>qkv_fused</code> (2560→6144, W4A16)</td><td class="num-cell">199.55</td><td class="num-cell">12.5%</td></tr>
+            <tr><td><code>gqa_decode_attn</code> (32Q/8KV, L=1024)</td><td class="num-cell hi">230.80</td><td class="num-cell">14.4%</td></tr>
+            <tr><td><code>o_proj_res1</code> (4096→2560 + Res)</td><td class="num-cell">150.95</td><td class="num-cell">9.4%</td></tr>
+            <tr><td><code>gate_silu</code> + <code>up_proj</code> (2560→9728 ×2)</td><td class="num-cell">624.30</td><td class="num-cell">39.0%</td></tr>
+            <tr><td><code>down_proj_res2</code> (9728→2560 + Res)</td><td class="num-cell">377.60</td><td class="num-cell">23.6%</td></tr>
+            <tr><td><code>rmsnorm1/2</code> + <code>qknorm_rope_kv</code> + <code>swiglu_mul</code></td><td class="num-cell">17.70</td><td class="num-cell">1.1%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3 class="purple">结论：已贴近 QCS8550 物理屋顶</h3>
+        <p>在 <code>L=1024</code> Decode 中，W4A16 权重流投影已占 <strong>84.5%</strong>（实测 39–47 GB/s，贴近 cDSP LPDDR5x 屋顶）；非矩阵算子 + Attention 合计仅占 15.5%，证明纯生成式 CommonIR 后端已达到手工汇编级效率。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- SLIDE 16: SUMMARY & PHASE 6 ROADMAP -->
+<!-- ===================================================================== -->
+<section class="slide" data-title="十五、总结与下一阶段演进路线">
+  <div class="s-hdr">
+    <h2>十五、阶段总结与后续演进路线（Phase 6+）</h2>
+    <span class="s-tag">Summary &amp; Next</span>
+  </div>
+  <div class="grid-2">
+    <div class="col">
+      <div class="card">
+        <h3 class="green">Phase 1–5 已交付的核心成果</h3>
         <ul>
-          <li><strong>1. Qwen3-4B 单层端到端 Prefill + Decode 串联</strong>：将 <code>RMSNorm → QKV(W4A16/HMX) → RoPE+KV-Cache → FlashAttn → O_proj+Res → RMSNorm → Gate/Up(SiLU)+Down</code> 全部用本后端生成的 Layer-2 `.so` 在单次 <code>HexagonSession</code> 中串通跑出端到端 tok/s！</li>
-          <li><strong>2. W4A16 / Q8_0 大 Batch Prefill 混合 HMX 路径（<code>M ≥ 32</code>）</strong>：4T HVX 在线将 W4A16 解量化直接打包为 HMX FP16 Tile + 第 5 线程异步 HMX 计算，将 Prefill 算力从 335 GOPS 推向 <strong>5+ TFLOPS</strong>。</li>
-          <li><strong>3. FlashAttention Decode（GQA + KV-Cache）</strong>：针对 <code>M=1, GQA=4:1/8:1</code> 实现 VTCM 流式 KV-Cache Attention，补齐 LLM Decode 最后一块拼图。</li>
-          <li><strong>4. 上游合入与多代真机验证</strong>：清理 PR 补丁提交至 FlagTree + FLIR 上游，并在 QCS9075 (<code>v73-ieee</code>) / v79 / v81 真机跑通实测。</li>
+          <li><strong>真正的纯生成通用编译</strong>：8 类通用拓扑（含通用 <code>scf.for</code> 循环下沉）、6 文件模块化 C++ 后端、21/21 Lit、20/20 四代跨代编译审计全绿。</li>
+          <li><strong>零耦合双层架构 &amp; FlagMega 资产复用</strong>：编译期零依赖 FlagMega；一键导出 12 算子 <code>manifest.json</code> 资产包，已通过独立 FlagMega <code>HexagonSession</code> 在 QCS8550 实机验证。</li>
+          <li><strong>逼近物理极限的 QCS8550 端到端性能</strong>：FP16 HMX <strong>7.228 TFLOPS</strong>、W4A16 Hybrid-HMX <strong>6.566 TFLOPS</strong>（90.8% FP16）、Qwen3-4B Decode <strong>20.3 tok/s</strong>（<code>cos=0.999931</code>）、Prefill <strong>485.5 tok/s</strong>。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h3 class="cyan">Phase 6+ 推荐演进方向</h3>
+        <ul>
+          <li><strong>1. Fused Gate+Up+SwiGLU 单核 FFN</strong>：合并 <code>gate_silu</code> + <code>up_proj</code> + <code>swiglu_mul</code>，进一步消除中间 <code>9728</code> 维 DDR 写入，冲刺 Qwen3-4B Prefill <strong>520+ tok/s</strong>。</li>
+          <li><strong>2. INT8 KV-Cache GQA Decode</strong>：将 KV-Cache 带宽再降 2×，支撑 <code>4K–8K</code> 长上下文高效 Decode。</li>
+          <li><strong>3. 多代真机验证（QCS9075 / v79 / v81）</strong>：利用已通过跨代审计的 <code>v73-ieee / v79 / v81</code> 目标（含 6 HVX 线程与原生 IEEE FP），在多代骁龙真机上做实测对标。</li>
+          <li><strong>4. 上游 PR 合入与持续协同</strong>：待 PR #1421 / #80 合主干后，向上游提交精简 <code>FLIR keep-for-c-emit</code> 与 <code>FlagTree/third_party/hexagon</code> PR，并持续向 FlagMega 输出可复用算子资产。</li>
         </ul>
       </div>
     </div>
@@ -1201,7 +1333,7 @@ hexagon-clang++ -O3 -std=c++17 -fPIC -shared \
   <div>FlagTree CommonIR → Hexagon C++17 Backend · Architecture &amp; Design Deck</div>
   <div class="nav-btns">
     <button onclick="prev()">← 上一页</button>
-    <span id="counter" style="min-width:58px;text-align:center;color:#fff;font-weight:700;">1 / 13</span>
+    <span id="counter" style="min-width:58px;text-align:center;color:#fff;font-weight:700;">1 / 16</span>
     <button onclick="next()">下一页 →</button>
     <button onclick="toggleDrawer()">目录 (G)</button>
     <button onclick="toggleFS()">全屏 (F)</button>
