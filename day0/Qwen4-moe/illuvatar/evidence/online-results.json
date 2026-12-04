@@ -1,0 +1,35 @@
+[
+  {
+    "batch": 1,
+    "decode_tps": 49.21630910057329,
+    "e2e_tps": 44.79899410980863,
+    "ttft_s": [
+      2.0716924410080537
+    ],
+    "streams": [
+      {
+        "output_tokens": 1024,
+        "prefix_match_reference": 1024
+      }
+    ]
+  },
+  {
+    "batch": 2,
+    "decode_tps": 77.18242814726946,
+    "e2e_tps": 65.67202366114937,
+    "ttft_s": [
+      2.9441441510571167,
+      4.702513533993624
+    ],
+    "streams": [
+      {
+        "output_tokens": 1024,
+        "prefix_match_reference": 1024
+      },
+      {
+        "output_tokens": 1024,
+        "prefix_match_reference": 1024
+      }
+    ]
+  }
+]

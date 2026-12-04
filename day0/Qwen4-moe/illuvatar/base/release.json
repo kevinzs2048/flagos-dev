@@ -1,0 +1,82 @@
+{
+  "model": "FlagRelease/Qwen4-35B-A3B-W4A16-iluvatar-FlagOS",
+  "weight_identity": "MR100 validated test-qwen4-exp configuration; local manifest over complete mounted files",
+  "weights_manifest_sha256": "201e0594fd6f6d4a9c796c51daaab9ef565687de1ae43a632da3ed9880ef8d5e",
+  "config_sha256": "d9c48d5275c9f05d6597b3d1bd68699f4bfb544e2518f78fb00cb573cd49004c",
+  "quantization": "compressed-tensors symmetric W4A16 group 32 routed experts / BF16 activations",
+  "components": {
+    "FlagGems": {
+      "base": "2bcfe2656dad0b654077fcfe7d66e6a93542afab",
+      "tree": "859f21b4d3e9389af4646172fa6dff6bee83d6b3",
+      "commit": "27dc16d89b79fc587ee355e29802bb684cef5014",
+      "url": "https://github.com/flagos-ai/FlagGems",
+      "provenance": "local packaging commit with the previously tested tree"
+    },
+    "FlagGems-vllm": {
+      "base": "80ab4034bd7c2544180d5f4a2b80332d639863ca",
+      "tree": "fedb5462165c45e25dc8fa3e37c5496d36d45fbf",
+      "commit": "5cb76c67344b075b5dab90398e4aaeafcf201f56",
+      "url": "https://github.com/flagos-ai/FlagGems-vllm",
+      "provenance": "local packaging commit with the previously tested tree"
+    },
+    "vllm-plugin-FL": {
+      "base": "8f3f23745f00bd9ada4c17a2a01c170903c97889",
+      "tree": "33aae719c68643ff2e59515b57258ec7697c868d",
+      "commit": "11e490963dd8741b8e54a931990a90702cbbcd7a",
+      "url": "https://github.com/flagos-ai/vllm-plugin-FL",
+      "provenance": "local packaging commit with the previously tested tree"
+    },
+    "vllm": {
+      "commit": "5df63a7203cdb9328d824a27b682e77c7b9928be",
+      "tree": "3170405c469ac72fd425d7eb3259982837d0b741",
+      "url": "https://github.com/vllm-project/vllm"
+    }
+  },
+  "wheels": {
+    "flag_gems": {
+      "version": "5.5.0.dev0+mr100.859f21b4d3e9",
+      "wheel": "flag_gems-5.5.0.dev0+mr100.859f21b4d3e9-py3-none-any.whl",
+      "sha256": "4aa29a67e066ac55900dd78c22e63f20bd6f359161afa4055b99f5522454c655"
+    },
+    "flaggems_vllm": {
+      "version": "0.3.0.dev1",
+      "wheel": "flaggems_vllm-0.3.0.dev1-py3-none-any.whl",
+      "sha256": "9f5b93377e8186e0714270c2bc076b53a914545e0531b1e4cd26a7a5ad06101d"
+    },
+    "vllm": {
+      "version": "0.32.0+empty",
+      "wheel": "vllm-0.32.0+empty-cp312-cp312-linux_x86_64.whl",
+      "sha256": "00dceee57ce91f763161938c76850a34be93efbe2405b29dab394400163b7d54"
+    },
+    "vllm-plugin-fl": {
+      "version": "0.5.0.dev0+mr100.33aae719c686",
+      "wheel": "vllm_plugin_fl-0.5.0.dev0+mr100.33aae719c686-py3-none-any.whl",
+      "sha256": "d80fb5e9ae2695f08065312c4f4bf7c7c47b798fa75f6b6ec478da08830be309"
+    }
+  },
+  "base": "harbor.baai.ac.cn/flagrelease-public/vllm-plugin-fl@sha256:f8e039ab9ca33e6bbf51c7643bc21bdd89877b055d32d6a6e5d330d51ff9e82d",
+  "base_image_id": "sha256:1795ba43de559e3f634541f8bb2926ee0e42bba5365d1f87ccffe28c86bbe73e",
+  "platform": "linux/amd64",
+  "gpu": "Iluvatar MR-V100",
+  "arch": "ivcore11",
+  "driver": "5.0.0",
+  "corex": "4.5.0",
+  "kernel_config_sha256": "13b8df345ee956b64a72455d3b7c90db45b7504ecd156626632e16d9f59aaae1",
+  "serve_model_sha256": "ab0505b3f2d01c063844e55ee56e430b413bfc61da92a5fa448773f910b84dc2",
+  "runtime": {
+    "python": "3.12.11",
+    "torch": "2.10.0+corex.4.5.0",
+    "ixformer": "0.7.0+corex.4.5.0",
+    "flagtree": "0.7.0+iluvatar3.6",
+    "flagtree_record_sha256": "fba0124ab38eded6125ab6aedd3fa020b6f3ac7ed3d3557713d1648b8f4c0da5",
+    "flagtree_original_wheel_sha256": null,
+    "flagcx": null
+  },
+  "native": {
+    "libstream_lane.so": "59a1b6e821a13915d78bc34eb973661ad1b868b3fc1b03148c31eb7d15e768e4",
+    "selection.json": "2e309fe18b1b814c4b6ea0c2c8dc84ff09ac61b712f0fc0bee9e6dcd93102ee2",
+    "model_stream.py": "c1890866e00c7dccc05cea5d7a3d2304a16a9f47619e4c84e5eb121d700dee53",
+    "mr100_native.py": "c728e05f365f2b68ec7add1f2226d7184524060b72b75a470722be8e9c3e0d3d",
+    "libmr100.so": "7dfd3a49623c71609953841cd4307933e10abc43af23c0b07befeb5a027f0263"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "FlagGems": {
+    "base": "2bcfe2656dad0b654077fcfe7d66e6a93542afab",
+    "tree": "859f21b4d3e9389af4646172fa6dff6bee83d6b3",
+    "commit": "27dc16d89b79fc587ee355e29802bb684cef5014",
+    "url": "https://github.com/flagos-ai/FlagGems",
+    "provenance": "local packaging commit with the previously tested tree"
+  },
+  "FlagGems-vllm": {
+    "base": "80ab4034bd7c2544180d5f4a2b80332d639863ca",
+    "tree": "fedb5462165c45e25dc8fa3e37c5496d36d45fbf",
+    "commit": "5cb76c67344b075b5dab90398e4aaeafcf201f56",
+    "url": "https://github.com/flagos-ai/FlagGems-vllm",
+    "provenance": "local packaging commit with the previously tested tree"
+  },
+  "vllm-plugin-FL": {
+    "base": "8f3f23745f00bd9ada4c17a2a01c170903c97889",
+    "tree": "33aae719c68643ff2e59515b57258ec7697c868d",
+    "commit": "11e490963dd8741b8e54a931990a90702cbbcd7a",
+    "url": "https://github.com/flagos-ai/vllm-plugin-FL",
+    "provenance": "local packaging commit with the previously tested tree"
+  },
+  "vllm": {
+    "commit": "5df63a7203cdb9328d824a27b682e77c7b9928be",
+    "tree": "3170405c469ac72fd425d7eb3259982837d0b741",
+    "url": "https://github.com/vllm-project/vllm"
+  }
+}

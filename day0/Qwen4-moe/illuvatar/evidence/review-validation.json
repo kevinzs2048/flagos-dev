@@ -1,0 +1,48 @@
+{
+  "reviewed_plugin": "87b47b057b2026527d2db0874da426893de35dfc",
+  "published_plugin": "11e490963dd8741b8e54a931990a90702cbbcd7a",
+  "native_source_commit": "786a4c11f0674ca7dd6655ee25860404e1c84b08",
+  "review_scope": "Candidate plugin and rebuilt native libraries mounted into the published r2 image. Identical request inputs and generated token IDs were compared with the original r2 run.",
+  "chat_response": "4",
+  "matched_output_tokens": 3072,
+  "results": [
+    {
+      "batch": 1,
+      "decode_tps": 49.30871885273746,
+      "e2e_tps": 44.88810758362383,
+      "ttft_s": [
+        2.0652711510192603
+      ],
+      "streams": [
+        {
+          "output_tokens": 1024,
+          "prefix_match_reference": 1024
+        }
+      ]
+    },
+    {
+      "batch": 2,
+      "decode_tps": 77.21871018251673,
+      "e2e_tps": 65.6539373274447,
+      "ttft_s": [
+        2.927463273052126,
+        4.699156324961223
+      ],
+      "streams": [
+        {
+          "output_tokens": 1024,
+          "prefix_match_reference": 1024
+        },
+        {
+          "output_tokens": 1024,
+          "prefix_match_reference": 1024
+        }
+      ]
+    }
+  ],
+  "regression_test": "Triton-only installation failed with KeyError: MR8_ROOT on r2 and passed with the candidate.",
+  "native_rebuild": {
+    "libmr100": "identical to shipped binary",
+    "libstream_lane": "4 bytes differ inside a kernel-argument name in the embedded ELF .note; all other bytes match."
+  }
+}

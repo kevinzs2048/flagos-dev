@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+model=${MODEL_PATH:-/model}
+if [[ -f "$model/config.json" ]]; then
+    digest=$(sha256sum "$model/config.json")
+    if [[ ${digest%% *} == 9aa848f7fa2688a27317ef5eeb36f46ddfac563bb59b68e0131d77fd92ddaef4 ]]; then
+        source_dir=$(realpath "$model")
+        model_view=$(mktemp -d /tmp/qwen4_mr100_XXXXXXXX)
+        shopt -s dotglob nullglob
+        for file in "$source_dir"/*; do
+            name=${file##*/}
+            if [[ "$name" != config.json ]]; then
+                ln -s -- "$file" "$model_view/$name"
+            fi
+        done
+        ln -s /opt/flagos/compat/modelscope-9903519-config.json "$model_view/config.json"
+        export MODEL_PATH="$model_view"
+        echo "Using the bundled vLLM configuration for ModelScope revision 9903519; model files: $source_dir"
+    fi
+fi
+exec /opt/flagos/bin/serve-model "$@"

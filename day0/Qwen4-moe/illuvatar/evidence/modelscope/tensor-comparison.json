@@ -1,0 +1,31 @@
+{
+  "tensors": 94166,
+  "bytes": 65897879896,
+  "identical": 31121,
+  "different": {
+    "weight": 803,
+    "weight_packed": 31030,
+    "weight_scale": 31030,
+    "bias": 149,
+    "A_log": 28,
+    "dt_bias": 3,
+    "down_proj": 1,
+    "gate_up_proj": 1
+  },
+  "examples": [
+    "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.shard_0.weight",
+    "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.shard_1.weight",
+    "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.shard_10.weight",
+    "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.shard_11.weight",
+    "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.shard_2.weight",
+    "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.shard_3.weight",
+    "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.shard_4.weight",
+    "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.shard_5.weight",
+    "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.shard_6.weight",
+    "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.shard_7.weight",
+    "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.shard_8.weight",
+    "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.shard_9.weight"
+  ],
+  "reference_shards": 31,
+  "published_shards": 33
+}

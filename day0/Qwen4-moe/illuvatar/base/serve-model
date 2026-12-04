@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+HERE=/opt/flagos
+cd "$HERE"
+export VLLM_FL_QWEN4_QSA_TOPK=1 VLLM_FL_QWEN4_G32_DOT=1
+export PYTHONPATH="$HERE/native:${PYTHONPATH:-}"
+export VLLM_FL_QWEN4_QSA_UNION=1 VLLM_FL_QWEN4_TUNE_PREFILL=1 FLAGGEMS_ILUVATAR_QWEN4_PAIR_LINEAR=preserve_selectors
+export FLAGGEMS_ILUVATAR_QWEN4_GDN_STATE_MASK=1 VLLM_FL_QWEN4_MOE_B2=1 VLLM_FL_QWEN4_MOE_WORD=1
+export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}" VLLM_PLUGINS=fl GEMS_VENDOR=iluvatar
+export VLLM_FL_FLAGOS_BLACKLIST=sort,sort_stable,slice
+unset VLLM_FL_FLAGOS_WHITELIST VLLM_FL_FLAGOS_BLACKLIST_APPEND
+export FLAGGEMS_ILUVATAR_QWEN4_GEMV=full
+export VLLM_FL_QWEN4_LARGE_PREFILL_QSA=0 VLLM_FL_QWEN4_DECODE_QSA_WARPS=0 VLLM_FL_QWEN4_EXACT_PREFILL=1 FLAGGEMS_VLLM_ILUVATAR_QSA_PRESERVE_ORDER=1 FLAGGEMS_VLLM_ILUVATAR_QSA_DIRECT_KEYS=1
+unset VLLM_FL_QWEN4_MR100_STAGED_BC
+export VLLM_FL_MR100_NATIVE=1
+export MR100_TLE_TRIAL=1 MR100_TLE_QSA_TRIAL=1
+export MR8_QSA_CFG=4,1,0,0,1,1 MR8_WINDOW=1
+export MR_LAYOUT_COLD_GRAPH=1
+export MR8_ROOT="$HERE/native" MR8_PACK_LIMIT=0
+exec vllm serve "${MODEL_PATH:-/model}" --served-model-name qwen4-w4a16 --host 0.0.0.0 --port 8000 --dtype bfloat16 --tensor-parallel-size 1 --max-num-seqs 4 --max-model-len 33792 --max-num-batched-tokens 2048 --gpu-memory-utilization .95 --kv-cache-memory-bytes 4294967296 --no-enable-prefix-caching --trust-remote-code --language-model-only --moe-backend triton --engram-config '{"cpu_offload":true}' --compilation-config '{"cudagraph_capture_sizes":[1,2,3,4],"cudagraph_mode":"FULL_DECODE_ONLY"}' "$@"
