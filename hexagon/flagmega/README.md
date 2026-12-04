@@ -1,0 +1,68 @@
+# FlagMega Hexagon v81 — Verification, Benchmark & Dev Tooling
+
+Development scripts, hardware verification suites, end-to-end benchmarks, microbenchmarks, profiling tools, Windows ARM64 FastRPC host/DSP adapters, and a complete environment reproduction guide for **FlagMega on Qualcomm Hexagon v81** (Snapdragon X2 Elite / `X2E88100`, 8×128B HVX + 1×HMX + 8 MB VTCM).
+
+- **Companion compiler/runtime repo**: [`kevinzs2048/FlagMega`](https://github.com/kevinzs2048/FlagMega) (branch `hexagon-v81`, based on [`flagos-ai/FlagMega`](https://github.com/flagos-ai/FlagMega))
+- **From-zero reproduction guide**: see **[`SETUP.md`](SETUP.md)**
+
+---
+
+## Directory Layout
+
+```text
+hexagon/flagmega/
+├── README.md            # Overview & quick start
+├── SETUP.md             # Complete from-scratch Windows 11 ARM64 environment setup & build guide
+├── requirements.txt     # Verified Python 3.11 ARM64 runtime dependencies
+├── verify/              # 18/18 All-Op Golden Suite (vs PyTorch FP32) & cross-engine llama.cpp CPU verification
+├── bench/               # End-to-end Decode/Prefill/Speculative/MTP benchmarks (Qwen3-1.7B, Qwen3.5-4B, Qwen3.6-35B, MiniCPM-V-4.7-35B)
+├── microbench/          # Standalone C++/C HVX/HMX/UDMA kernel & DDR bandwidth microbenchmarks
+├── tools/               # Artifact builders, Windows MCDM signing/packaging, profiling, GGUF & hybrid bridge utilities
+├── win_host/            # Windows ARM64 FastRPC MCDM host/DSP sources + one-click build_win_host.ps1
+└── reports/             # Executive HTML slide deck & detailed Hexagon v81 verification report
+```
+
+---
+
+## Quick Start
+
+> For full SDK installation, Windows test-signing certificate setup, Python ARM64 environment creation, and building `flagmega_hexagon_host.dll` + `libhexagon_buffer_runner_skel.so`, follow **[`SETUP.md`](SETUP.md)** first.
+
+### 1. Build Windows Host DLL & DSP Skeleton
+```powershell
+powershell -ExecutionPolicy Bypass -File .\win_host\build_win_host.ps1 `
+  -OutDir "C:\Users\<you>\fm-v81" `
+  -FlagMegaRoot "C:\Users\<you>\FlagMega" `
+  -HexagonSdkRoot "C:\Users\<you>\Hexagon_SDK\6.7.0.0\6.7.0.0" `
+  -HexagonToolsRoot "C:\Users\<you>\Hexagon_SDK\6.7.0.0\6.7.0.0\tools\HEXAGON_Tools\21.0.04\Tools"
+```
+
+### 2. Core Verification Suites
+- **All-Operator Golden Suite (18/18 vs PyTorch FP32)** (`verify/verify_all_ops_v81.py`):
+  ```powershell
+  python verify\verify_all_ops_v81.py build
+  python verify\verify_all_ops_v81.py run
+  ```
+- **Cross-Engine Verification vs Independent `llama.cpp` Pure CPU** (`verify/verify_cross_engine_v81.py`):
+  Compares full-model Decode (140 tokens crossing `kv_len=128`), Perplexity (ΔPPL), KL divergence, Top-1/Top-5 agreement, and native HMX Prefill (`pf256`) directly against independent `llama.cpp` pure CPU (`dev_name="CPU"`).
+
+### 3. End-to-End Real Model Benchmarks
+- **MiniCPM-V-4.7-35B-A3B (`Q4_K_M`, 40L, 21.16 GB, 256E MoE + 30 GDN + 10 FullAttn)**:
+  ```powershell
+  python bench\bench_minicpmv47_35b_v81.py compile
+  python bench\bench_minicpmv47_35b_v81.py bench
+  python bench\bench_minicpmv47_35b_v81.py verify
+  ```
+- **Qwen3.6-35B-A3B (`Q4_K_M`, 40L)** / **Qwen3.5-4B** / **Qwen3-1.7B**:
+  See `bench/bench_35b_40l_e2e.py`, `bench/bench_native_e2e_v81.py`, `bench/bench_35b_spec_real.py`, and `bench/bench_4b_spec_real.py`.
+
+---
+
+## Verified Snapshot (Snapdragon X2 Elite, Hexagon v81, Windows 11 ARM64)
+
+| Model | Decode (`tg32` DSP / Host) | Native Prefill (`pp256`–`pp1024`) | Cross-Engine vs `llama.cpp` CPU |
+|---|---|---|---|
+| **Qwen3-1.7B** (`Q4_K_M`, 28L) | `77.5` / `76.2 tok/s` | `2,673 tok/s` (`pp256`) | `cos=0.9975`, `ΔPPL=0.42%`, `pf256 Top-1 MATCH` |
+| **MiniCPM-V-4.7-35B-A3B** (`Q4_K_M`, 40L) | `38.0` / `37.4 tok/s` (peak `38.8`) | `627`–`633 tok/s` | `cos=0.9989`, `KL=0.0035`, `ΔPPL=0.36%`, `Top-1 98.6%` |
+
+See [`reports/flagmega_hexagon_v81_report.html`](reports/flagmega_hexagon_v81_report.html) and [`reports/hexagon_v81_verification_report.md`](reports/hexagon_v81_verification_report.md) for full details.

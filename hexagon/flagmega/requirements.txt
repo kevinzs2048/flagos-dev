@@ -1,0 +1,22 @@
+# Verified Python 3.11 ARM64 dependencies for FlagMega Hexagon v81 on Windows 11 ARM64
+# IMPORTANT: The runtime Python MUST be native Windows ARM64 (not x64) so it can load
+# flagmega_hexagon_host.dll and Qualcomm MCDM libcdsprpc.dll.
+#
+# Install PyTorch CPU wheel for Windows ARM64 first, then:
+#   pip install -r requirements.txt
+#   pip install -e <path-to-FlagMega>
+#   pip install gguf   # or add <path-to-llama.cpp>/gguf-py via .pth
+
+numpy>=2.0,<3.0
+Jinja2>=3.1
+PyYAML>=6.0
+pytest>=8.0
+sympy>=1.13
+networkx>=3.2
+filelock>=3.13
+fsspec>=2024.1
+packaging>=24.0
+typing_extensions>=4.12
+# Optional (only needed on x64 Python for CP-SAT optimal bufferization;
+# ARM64 runtime uses bufferize_opt_level="fast" and does NOT need ortools):
+# ortools==9.10.4067
