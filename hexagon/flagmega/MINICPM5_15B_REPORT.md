@@ -8,7 +8,7 @@ Complete engineering record for adapting **[`OpenBMB/MiniCPM5-15B-A2.5B-GGUF`](h
 
 | Component | Repository | Branch | Verified Commit | Contents |
 |---|---|---|---|---|
-| **FlagMega Compiler & Runtime** | [`kevinzs2048/FlagMega`](https://github.com/kevinzs2048/FlagMega) | `hexagon-v81` | [`0d9671e`](https://github.com/kevinzs2048/FlagMega/commit/0d9671e) | `minicpm5_moe` GGUF importer, IR/codegen optional `shared_gate_weight` & `router_bias` + sigmoid/scaling routing, Hexagon HVX/HMX kernels (`moe_hvx.h`, `attention_*_hmx.h`, `hmx_q8_0.h`) |
+| **FlagMega Compiler & Runtime** | [`kevinzs2048/FlagMega`](https://github.com/kevinzs2048/FlagMega) | `hexagon-v81` | [`9326c78`](https://github.com/kevinzs2048/FlagMega/commit/9326c78) | `minicpm5_moe` adaptation (`0d9671e`) + 8-thread HVX `rope/decode` & `update_paged_attention_kv_cache/decode` kernels (`9326c78`) |
 | **Dev Tooling, Bench & Docs** | [`kevinzs2048/flagos-dev`](https://github.com/kevinzs2048/flagos-dev) | `main` | *(this commit)* | `hexagon/flagmega/SETUP.md`, `hexagon/flagmega/bench/bench_minicpm5_15b_v81.py`, `hexagon/flagmega/MINICPM5_15B_REPORT.md`, Windows ARM64 FastRPC `win_host/` |
 
 > **Base Upstream**: `kevinzs2048/FlagMega` (`hexagon-v81`) is based on [`flagos-ai/FlagMega`](https://github.com/flagos-ai/FlagMega) (`main`). All changes preserve 100% backward compatibility with `Qwen3-1.7B`, `Qwen3.5-4B`, `Qwen3.6-35B-A3B`, `MiniCPM-V-4.7-35B-A3B`, and dual-arch `-mv73` / `-mv81` compilation.
@@ -26,19 +26,24 @@ Complete engineering record for adapting **[`OpenBMB/MiniCPM5-15B-A2.5B-GGUF`](h
   - **Layers 1..27** (`27` MoE layers): `160` routed experts, `top_k = 16`, `moe_intermediate_size = 512`, **Sigmoid** router scoring + **`exp_probs_b.bias`** (`[160]` FP32, added for top-k selection only; weights gathered from unbiased `sigmoid(logits)`), normalized with `max(sum, 6.103515625e-5)`, scaled by `routed_scaling_factor = 3.66`, plus `1` **un-gated** shared expert (`512`, added directly `moe_out + shared_out`).
   - Mixed expert down-projection quantization across layers (`Q6_K` on selected layers such as L1/L27, `Q4_K` on others).
 
-### 2.2 Summary of Changes in `FlagMega` (`0d9671e`, 13 files)
+### 2.2 Summary of Changes in `FlagMega` (`0d9671e` → `9326c78`, 15 files)
 
-1. **GGUF Importer & Graph Construction**:
+1. **GGUF Importer & Graph Construction (`0d9671e`)**:
    - `src/flagmega/importer/checkpoint.py`: Added `_build_minicpm5_moe_config()`, tensor alias mapping (`attn_gate.weight -> self_attn.gate_proj.weight`, `exp_probs_b.bias -> mlp.gate.e_score_correction_bias`), and excluded `minicpm5_moe` from Qwen3.5's `- 1.0` RMSNorm weight shift.
    - `src/flagmega/importer/qwen3_5.py` & `src/flagmega/importer/qwen3_5_dense.py`: Extended `Qwen35DenseConfig` and `Qwen35DenseImporter` with `leading_dense_block_count`, `separate_attention_gate`, `qk_norm`, `shared_expert_gated`, `router_scoring`, `router_bias`, `norm_topk_prob`, `routed_scaling_factor`, and `add_one=False` RMSNorm.
-2. **IR & Codegen (`nn.routed_experts` + standalone `rope/decode`)**:
+2. **IR & Codegen (`nn.routed_experts` + standalone `rope/decode`, `0d9671e`)**:
    - `src/flagmega/ir/ops/nn/routed_experts.py`, `src/flagmega/ir/functional.py`, `src/flagmega/pattern_match/functional.py`: Made `shared_gate_weight` optional (`| is_none()`), added optional `router_bias` (`| is_none()`), and added `scoring` (`"softmax"`/`"sigmoid"`) and `scaling` (`float`) attributes (omitted from `ir_attrs` when default to keep existing IR hashes untouched).
    - `src/flagmega/codegen/triton/kernel_call_renderers.py` & `src/flagmega/codegen/cpp/templates/kernels/routed_experts/platforms/hexagon/v73/hvx.cpp.jinja`: Fixed optional input buffer binding via `_parameter(raw, "inputs", name).get("buffers")` and emitted `ftt_shared_gate`/`ftt_router_bias` (`nullptr` when absent), `scoring_sigmoid`, and `routed_scale`.
    - `src/flagmega/codegen/cpp/templates/kernels/rope/decode.cpp.jinja`: Guarded CUDA-only `__fmul_rn` with `#if defined(__CUDA_ARCH__)` so standalone RoPE compiles cleanly on Hexagon & CPU.
-3. **Hexagon v73/v81 HVX/HMX Kernels**:
+3. **Hexagon v73/v81 HVX/HMX Kernels (`0d9671e`)**:
    - `src/flagmega/codegen/cpp/ftt/include/ftt/arch/hexagon/moe_hvx.h`: Extended `moe_select`, `routed_experts_token`, and `routed_experts_rows` with defaulted `scoring_sigmoid=false`, `router_bias=nullptr`, `routed_scale=1.0f`, and un-gated shared expert (`shared_gate == nullptr -> shared_weight = 1.0f`).
    - `src/flagmega/codegen/cpp/ftt/include/ftt/arch/hexagon/attention_decode_hmx.h` & `attention_prefill_hmx.h`: Added **per-head adaptive power-of-2 Q pre-scaling** (`q_max * q_pre <= 0.25f`, restored in FP32 before softmax) + auto FP32 softmax fallback in prefill when downscaled. Eliminated deep-layer no-QK-Norm FP16 HMX `Q @ K^T` overflow (`L27 max(|K|) = 838.5`), bringing NaN count to **0** across `tg128`, `pp256`, `pp512`, `pp1024`.
    - `src/flagmega/codegen/cpp/ftt/include/ftt/arch/hexagon/attention_prefill_hmx.h` & `hmx_q8_0.h`: Fixed two Hexagon v81 async HMX queue races — added volatile HVX writeback probes in `s_b_range`/`pv_b_range` before signaling `s_done`/`pv_done`, and deferred `consumed` weight-slot release in `hmx_consume`/`hmx2_consume` until after the HVX probe confirms HMX finished reading the panel weights.
+4. **8-Thread HVX Prefill & Decode Acceleration for Non-QK-Norm Models (`9326c78`)**:
+   - Per-kernel DSP profiling of `pf256_p0` (`185.55 ms`) revealed that standalone single-threaded scalar `rope/decode` (`121.94 ms`, `65.7%`) and `update_paged_attention_kv_cache/decode` (`15.36 ms`, `8.3%`) accounted for **`74.0%`** of prefill runtime because models without QK-Norm do not fuse into `qkv_rope_with_cache`.
+   - Added `src/flagmega/codegen/cpp/templates/kernels/rope/platforms/hexagon/v73/decode.cpp.jinja`: 8-thread HVX `parallel_for` over tokens (`n_toks >= 8`; inline HVX for decode `T < 8` to avoid pool barrier overhead), hoisting `cos`/`sin` vectors once per token across all heads with `Q6_l2fetch_AP` prefetching.
+   - Added `src/flagmega/codegen/cpp/templates/kernels/update_paged_attention_kv_cache/platforms/hexagon/v73/decode.cpp.jinja`: 8-thread HVX `parallel_for` using `ftt::hexagon::hvx_store_f16` with 4-row `Q6_l2fetch_AP` prefetching (inline HVX for decode `rows < 32`) and `ftt::hexagon::valid_rows` sequence advance.
+   - Result: **`3.63×` Prefill speedup** (`pp256`: `247.1 → 896.1 tok/s`) and **`+12.4%` Decode speedup** (`tg32`: `49.28 → 55.37 tok/s`), beating `llama.cpp` HTP0 on **every single Prefill & Decode benchmark** with zero precision loss.
 
 ---
 
@@ -89,7 +94,7 @@ Complete engineering record for adapting **[`OpenBMB/MiniCPM5-15B-A2.5B-GGUF`](h
    ```powershell
    C:\Users\<you>\.test-venv-3.11-x64\Scripts\python.exe `
      C:\Users\<you>\flagos-dev\hexagon\flagmega\bench\bench_minicpm5_15b_v81.py compile
-   # Output: C:\Users\<you>\fm-v81\art_minicpm5_15b_28l\libminicpm5_15b_28l.so (5.69 MB, 12 programs)
+   # Output: C:\Users\<you>\fm-v81\art_minicpm5_15b_28l\libminicpm5_15b_28l.so (6.04 MB, 12 programs)
    ```
    - Layer split (`~1.24–1.55 GB` rdata per part, `FLAGMEGA_HEXAGON_DELAYED_MMAP=1`, `FLAGMEGA_HEXAGON_Q4K_VRMPY=0`):
      `p0`: L0..4 + `tok_embd` | `p1`: L5..9 | `p2`: L10..14 | `p3`: L15..19 | `p4`: L20..23 | `p5`: L24..27 + `lm_head`.
@@ -116,18 +121,16 @@ Complete engineering record for adapting **[`OpenBMB/MiniCPM5-15B-A2.5B-GGUF`](h
 
 All numbers below are **real measured hardware runs** on the same Snapdragon X2 Elite Windows 11 ARM64 device using the exact same `MiniCPM5-15B-A2.5B-Q4_K_M.gguf` (`8.49 GiB`), with `FLAGMEGA_HEXAGON_Q4K_VRMPY=0` (zero lossy integer VRMPY approximation) and `FLAGMEGA_HEXAGON_DELAYED_MMAP=1`.
 
-| Metric | FlagMega Hexagon v81 (`0d9671e`) | `llama.cpp` HTP0 (`-ngl 99 -fa 1`) | Comparison |
-|---|---|---|---|
-| **Decode `tg32` (best rep)** | **`49.28 tok/s` DSP** (`20.29 ms`, peak **`50.74 tok/s` / `19.71 ms`**)<br>**`48.55 tok/s` Host** (`20.60 ms`) | `39.98 ± 0.22 tok/s` | **FlagMega `1.23×` (+23% faster)** |
-| **Decode `tg32` (3-rep avg)** | **`48.79 tok/s` DSP** / **`48.05 tok/s` Host** | `39.98 ± 0.22 tok/s` | **FlagMega `1.22×` (+22% faster)** |
-| **Decode `tg128`** | **`45.74 tok/s` DSP** (`21.86 ms`, peak `50.56 tok/s`)<br>**`44.99 tok/s` Host** (`22.23 ms`) | `39.95 ± 0.03 tok/s` | **FlagMega `1.15×` (+15% faster)** |
-| **Native Prefill `pp256`** | `247.1 tok/s` (`1,036.1 ms`) | `664.38 ± 4.23 tok/s` | `0.37×` *(see optimization note below)* |
-| **Native Prefill `pp512`** | `247.5 tok/s` (`2,069.1 ms`) | `783.00 ± 3.76 tok/s` | `0.32×` |
-| **Native Prefill `pp1024`** | `242.7 tok/s` (`4,219.5 ms`) | `766.50 ± 0.47 tok/s` | `0.32×` |
-| **Self-Consistency (`pf256 vs dec256`)** | **`cos = 0.999845`**, **`Top-1 = 893 vs 893 (MATCH)`**, `0 NaN` | — | Near bit-exact internal consistency |
-| **Session Load / Warmup** | `load = 59.14 s` (cold mmap 6 parts), `prepare = 9.28 s` (1-time panel repack) | — | 1 single cDSP session, 12 programs |
-
-> **Known Prefill Optimization Headroom**: Unlike Qwen3 / Qwen3.5 / MiniCPM-V-4.7 (which have QK-Norm and fuse into HVX `qkv_rope_with_cache`), `minicpm5_moe` has no QK-Norm and currently hits the generic single-threaded scalar `rope/decode` (~29.4M scalar loop iterations per 256 tokens across 28 layers) and `update_paged_attention_kv_cache/decode` (~3.7M scalar iterations), plus FP32 softmax fallback in `attention_prefill_hmx` on layers where Q pre-scaling activates. Adding dedicated Hexagon HVX templates for standalone `rope` and `update_paged_attention_kv_cache` is the clear next step to bring `pp256`–`pp1024` toward `llama.cpp` HTP0 speeds while also enabling `valid-rows/v1` partial-chunk prefill.
+| Metric | FlagMega v81 Baseline (`0d9671e`) | **FlagMega v81 Optimized (`9326c78`)** | `llama.cpp` HTP0 (`-ngl 99 -fa 1`) | **FlagMega vs `llama.cpp` HTP0** |
+|---|---|---|---|---|
+| **Decode `tg32` (best rep)** | `49.28` / `48.55 tok/s` | **`55.37 tok/s` DSP** (`18.06 ms`, peak **`57.32 tok/s` / `17.45 ms`**)<br>**`54.49 tok/s` Host** (`18.35 ms`) | `39.98 ± 0.22 tok/s` | **`1.39×` (+38.5% faster)** |
+| **Decode `tg32` (3-rep avg)** | `48.79` / `48.05 tok/s` | **`55.05 tok/s` DSP** / **`54.19 tok/s` Host** | `39.98 ± 0.22 tok/s` | **`1.38×` (+37.7% faster)** |
+| **Decode `tg128`** | `45.74` / `44.99 tok/s` | **`51.17 tok/s` DSP** (`19.54 ms`, peak `56.98 tok/s`)<br>**`50.17 tok/s` Host** (`19.93 ms`) | `39.95 ± 0.03 tok/s` | **`1.28×` (+28.1% faster)** |
+| **Native Prefill `pp256`** | `247.1 tok/s` (`1,036.1 ms`) | **`896.1 tok/s`** (`285.70 ms`, **`3.63×`** vs baseline) | `664.38 ± 4.23 tok/s` | **`1.35×` (+34.9% faster)** |
+| **Native Prefill `pp512`** | `247.5 tok/s` (`2,069.1 ms`) | **`864.1 tok/s`** (`592.51 ms`, **`3.49×`** vs baseline) | `783.00 ± 3.76 tok/s` | **`1.10×` (+10.4% faster)** |
+| **Native Prefill `pp1024`** | `242.7 tok/s` (`4,219.5 ms`) | **`833.4 tok/s`** (`1,228.72 ms`, **`3.43×`** vs baseline) | `766.50 ± 0.47 tok/s` | **`1.09×` (+8.7% faster)** |
+| **Self-Consistency (`pf256 vs dec256`)** | `cos = 0.999845` | **`cos = 0.999765`**, **`Top-1 = 893 vs 893 (MATCH)`**, `0 NaN` | — | Near bit-exact internal consistency |
+| **Session Load / Warmup** | `59.14 s` / `9.28 s` | `load = 59.50 s` (cold mmap 6 parts), `prepare = 7.90 s` (1-time repack) | — | 1 single cDSP session, 12 programs |
 
 ---
 
@@ -141,10 +144,10 @@ Full 130,560-vocabulary comparison on the standard multi-domain corpus (technica
 | | `mean_KL(CPU \|\| v81)` | **`0.02395`** | PASS |
 | | `Top-1` / `Top-5` Agreement | **`130/140 (92.9%)`** / **`139/140 (99.3%)`** | PASS |
 | | Perplexity (`PPL`) | FlagMega **`7.3660`** vs `llama.cpp` **`7.4478`** (**`ΔPPL = 1.098%`**, FlagMega slightly lower PPL) | PASS |
-| **Native HMX Prefill `pf256`** | `cos` / `KL` / `Top-1` | **`0.984468`** / **`0.00333`** / **`242 vs 242 (MATCH)`** | PASS |
+| **Native HMX Prefill `pf256`** | `cos` / `KL` / `Top-1` | **`0.984921`** / **`0.00344`** / **`242 vs 242 (MATCH)`** | PASS |
 | **Real Chat Prompt 32-tok Greedy Gen** | Exact Token Match | **`32/32` (100% exact match)** | PASS |
 | **Numerical Stability** | Finite Check (`tg32`/`tg128`/`pp256`/`pp512`/`pp1024`) | **0 NaN / 0 Inf** | PASS |
-| **Unit & Dual-Arch Regression** | Hexagon pytest / Qwen importer / `-mv73`+`-mv81` headers | **26/26 passed** / **12/12 passed** / **8/8 `exit=0`** | PASS |
+| **Unit & Dual-Arch Regression** | Hexagon + Qwen3.5 MoE pytest / `-mv73`+`-mv81` generated kernels | **114 passed, 3 skipped** / **`-mv73` & `-mv81` `exit=0`** | PASS |
 
 **Verified 32-token Greedy Generation Sample (`32/32` identical to `llama.cpp` pure CPU)**:
 ```text

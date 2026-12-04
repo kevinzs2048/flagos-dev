@@ -73,7 +73,7 @@ powershell -ExecutionPolicy Bypass -File .\win_host\build_win_host.ps1 `
 | Model | Decode (`tg32` DSP / Host) | Native Prefill (`pp256`–`pp1024`) | Cross-Engine vs `llama.cpp` CPU |
 |---|---|---|---|
 | **Qwen3-1.7B** (`Q4_K_M`, 28L) | `77.5` / `76.2 tok/s` | `2,673 tok/s` (`pp256`) | `cos=0.9975`, `ΔPPL=0.42%`, `pf256 Top-1 MATCH` |
-| **MiniCPM5-15B-A2.5B** (`Q4_K_M`, 28L) | `49.3` / `48.6 tok/s` (peak `50.7`) | `247.1`–`247.5 tok/s` (`pp256`/`pp512`), `242.7 tok/s` (`pp1024`) | `cos=0.9919`, `KL=0.024`, `ΔPPL=1.10%`, `pf256 Top-1 MATCH`, `32/32` exact gen |
+| **MiniCPM5-15B-A2.5B** (`Q4_K_M`, 28L) | `55.4` / `54.5 tok/s` (peak `57.3`, `1.39×` vs `llama.cpp`) | `896.1` (`pp256`), `864.1` (`pp512`), `833.4 tok/s` (`pp1024`, `1.09×–1.35×` vs `llama.cpp`) | `cos=0.9919`, `KL=0.024`, `ΔPPL=1.10%`, `pf256 Top-1 MATCH`, `32/32` exact gen |
 | **MiniCPM-V-4.7-35B-A3B** (`Q4_K_M`, 40L) | `38.0` / `37.4 tok/s` (peak `38.8`) | `627`–`633 tok/s` | `cos=0.9989`, `KL=0.0035`, `ΔPPL=0.36%`, `Top-1 98.6%` |
 
 See [`reports/flagmega_hexagon_v81_report.html`](reports/flagmega_hexagon_v81_report.html) and [`reports/hexagon_v81_verification_report.md`](reports/hexagon_v81_verification_report.md) for full details.
