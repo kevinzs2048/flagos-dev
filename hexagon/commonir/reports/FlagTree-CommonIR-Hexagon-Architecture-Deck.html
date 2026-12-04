@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlagTree CommonIR → Hexagon 纯生成后端：整体架构设计、Lowering 机制、优化方法论与代码组织</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --bg2: #111933;
+    --card: #162040;
+    --card2: #1b2850;
+    --border: #2a3b6e;
+    --text: #e8eefc;
+    --muted: #9ab0dc;
+    --accent: #38bdf8;
+    --accent2: #818cf8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+    --cyan: #22d3ee;
+    --code-bg: #0a0f1f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .deck { position: relative; width: 100vw; height: 100vh; }
+  .slide {
+    position: absolute; inset: 0;
+    display: none; flex-direction: column;
+    padding: 36px 52px 54px 52px;
+    background: radial-gradient(circle at 88% 12%, rgba(56,189,248,0.10), transparent 42%),
+                radial-gradient(circle at 12% 88%, rgba(129,140,248,0.10), transparent 45%),
+                var(--bg);
+    overflow-y: auto;
+  }
+  .slide.active { display: flex; }
+
+  /* Header */
+  .s-hdr {
+    display: flex; align-items: baseline; justify-content: space-between;
+    border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 18px;
+    flex-shrink: 0;
+  }
+  .s-hdr h2 { font-size: 26px; font-weight: 700; letter-spacing: -0.3px; color: #fff; }
+  .s-tag {
+    font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--accent); background: rgba(56,189,248,0.12);
+    border: 1px solid rgba(56,189,248,0.35); padding: 4px 10px; border-radius: 999px;
+  }
+  .lead { font-size: 15px; color: var(--muted); margin-bottom: 14px; line-height: 1.55; }
+
+  /* Layouts */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; flex: 1; min-height: 0; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; flex: 1; min-height: 0; }
+  .grid-2-wide { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; flex: 1; min-height: 0; }
+  .grid-1-2 { display: grid; grid-template-columns: 0.9fr 1.35fr; gap: 18px; flex: 1; min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+
+  /* Cards */
+  .card {
+    background: linear-gradient(180deg, rgba(22,32,64,0.92), rgba(17,25,51,0.92));
+    border: 1px solid var(--border); border-radius: 12px; padding: 15px 18px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .card h3 { font-size: 15px; font-weight: 700; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+  .card h3.green { color: var(--green); }
+  .card h3.amber { color: var(--amber); }
+  .card h3.purple { color: var(--accent2); }
+  .card h3.rose { color: var(--rose); }
+  .card p, .card li { font-size: 13.5px; line-height: 1.55; color: #d6e2fa; }
+  .card ul { padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+
+  /* Code blocks */
+  pre {
+    background: var(--code-bg); border: 1px solid #22305c; border-radius: 8px;
+    padding: 10px 12px; font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    font-size: 11.5px; line-height: 1.48; color: #dbeafe; overflow-x: auto;
+    white-space: pre;
+  }
+  code {
+    font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    font-size: 12px; background: rgba(56,189,248,0.12); color: #7dd3fc;
+    padding: 1px 5px; border-radius: 4px;
+  }
+  pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
+  .kw { color: #c084fc; } .fn { color: #38bdf8; } .ty { color: #34d399; }
+  .cm { color: #64748b; } .num { color: #fbbf24; } .str { color: #fb7185; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td {
+    padding: 7px 10px; border-bottom: 1px solid rgba(42,59,110,0.7); text-align: left;
+  }
+  th {
+    background: rgba(56,189,248,0.10); color: var(--accent); font-weight: 700; font-size: 12px;
+  }
+  tr:hover td { background: rgba(56,189,248,0.04); }
+  .num-cell { text-align: right; font-family: "JetBrains Mono", monospace; }
+  .hi { color: var(--green); font-weight: 700; }
+  .hi-a { color: var(--amber); font-weight: 700; }
+  .hi-c { color: var(--cyan); font-weight: 700; }
+
+  /* Badges & KPIs */
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 12px; }
+  .kpi {
+    background: rgba(22,32,64,0.9); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .kpi .v { font-size: 26px; font-weight: 800; color: var(--green); letter-spacing: -0.5px; }
+  .kpi .v.cyan { color: var(--cyan); }
+  .kpi .v.amber { color: var(--amber); }
+  .kpi .v.purple { color: var(--accent2); }
+  .kpi .k { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+
+  .pill {
+    display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px;
+    border-radius: 999px; border: 1px solid;
+  }
+  .pill.g { color: var(--green); border-color: rgba(52,211,153,0.4); background: rgba(52,211,153,0.12); }
+  .pill.c { color: var(--cyan); border-color: rgba(34,211,238,0.4); background: rgba(34,211,238,0.12); }
+  .pill.a { color: var(--amber); border-color: rgba(251,191,36,0.4); background: rgba(251,191,36,0.12); }
+  .pill.r { color: var(--rose); border-color: rgba(251,113,133,0.4); background: rgba(251,113,133,0.12); }
+
+  /* SVG Box */
+  .svg-box {
+    background: #0d1429; border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px; display: flex; align-items: center; justify-content: center;
+  }
+  .svg-box svg { width: 100%; height: auto; max-height: 100%; }
+
+  /* Cover slide */
+  .cover {
+    justify-content: center; padding: 60px 72px;
+  }
+  .cover-eyebrow {
+    font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--cyan); margin-bottom: 14px;
+  }
+  .cover h1 {
+    font-size: 44px; font-weight: 800; line-height: 1.18; letter-spacing: -0.8px;
+    background: linear-gradient(90deg, #ffffff 0%, #7dd3fc 55%, #a5b4fc 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 18px;
+  }
+  .cover-sub {
+    font-size: 18px; color: var(--muted); max-width: 920px; line-height: 1.6; margin-bottom: 26px;
+  }
+  .cover-pills { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 28px; }
+  .cover-pills span {
+    background: rgba(22,32,64,0.9); border: 1px solid var(--border); color: #dbeafe;
+    font-size: 13px; padding: 6px 14px; border-radius: 8px;
+  }
+
+  /* Footer Nav */
+  .nav {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 42px;
+    background: rgba(11,16,32,0.92); backdrop-filter: blur(8px);
+    border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px; z-index: 50; font-size: 12.5px; color: var(--muted);
+  }
+  .nav-btns { display: flex; gap: 8px; align-items: center; }
+  .nav button {
+    background: var(--card); color: var(--text); border: 1px solid var(--border);
+    padding: 4px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;
+  }
+  .nav button:hover { border-color: var(--accent); color: var(--accent); }
+  .prog {
+    position: fixed; left: 0; bottom: 42px; height: 3px;
+    background: linear-gradient(90deg, var(--cyan), var(--accent2), var(--green));
+    transition: width 0.25s ease; z-index: 51;
+  }
+
+  /* Overview Drawer */
+  .drawer {
+    position: fixed; inset: 0; background: rgba(5,8,18,0.88); backdrop-filter: blur(8px);
+    z-index: 100; display: none; padding: 44px 60px; overflow-y: auto;
+  }
+  .drawer.open { display: block; }
+  .drawer h3 { font-size: 20px; margin-bottom: 18px; color: #fff; }
+  .drawer-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .d-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px; cursor: pointer; transition: border-color 0.15s;
+  }
+  .d-item:hover, .d-item.cur { border-color: var(--cyan); background: var(--card2); }
+  .d-item .dn { font-size: 11px; color: var(--cyan); font-weight: 700; margin-bottom: 4px; }
+  .d-item .dt { font-size: 13.5px; font-weight: 600; color: #fff; line-height: 1.4; }
+
+  @media print {
+    html, body { overflow: visible; height: auto; }
+    .nav, .prog, .drawer { display: none !important; }
+    .slide { display: flex !important; position: relative; page-break-after: always; height: 100vh; }
+  }
+</style>
+</head>
+<body>
+
+<div class="deck" id="deck">
+
+<!-- ===================================================================== -->
+<!-- SLIDE 1: COVER -->
+<!-- ===================================================================== -->
+<section class="slide cover active" data-title="整体架构与设计总览">
+  <div class="cover-eyebrow">FlagTree Official C++ MLIR Backend · Qualcomm Hexagon cDSP</div>
+  <h1>FlagTree CommonIR → Hexagon C++17<br>整体架构设计、Lowering 机制与优化方法论</h1>
+  <p class="cover-sub">
+    面向高通 Hexagon cDSP（v73-noieee / v73-ieee / v79 / v81）的<strong>严格纯生成（Zero-Microkernel）</strong>通用算子编译器后端：<br>
+    系统阐释<strong>算子语义 ↔ FLIR CommonIR ↔ 纯 ISA C++17 代码</strong>三层关系、双层解耦运行时、微架构极限优化路径与工程代码组织。
+  </p>
+  <div class="cover-pills">
+    <span>核心定位：零算子微核 · 纯 SSA 代码生成</span>
+    <span>架构边界：Layer-2 算子 0 QuRT / 0 HAP / 0 malloc</span>
+    <span>五类通用拓扑：Elem1D / Row+Bundle / HMX / FlashAttn / Quant</span>
+    <span>实机验证：QCS8550 (v73-noieee) 全链路通过</span>
+  </div>
+  <div class="kpi-row">
+    <div class="kpi"><div class="v">7.228 TFLOPS</div><div class="k">纯 ISA HMX MatMul 峰值<br>无 hexkl / 第 5 线程异步流水</div></div>
+    <div class="kpi"><div class="v cyan">53.84 GB/s</div><div class="k">多算子 VTCM 驻留 Handoff<br>RMSNorm → Residual 零 DDR 往返</div></div>
+    <div class="kpi"><div class="v amber">49.43 GB/s</div><div class="k">Q8_0 / W4A16 量化 Decode<br>W4A16 93µs · 335.5 GOPS (M=4)</div></div>
+    <div class="kpi"><div class="v purple">1.966 TFLOPS</div><div class="k">FlashAttention Prefill (Causal eq)<br>8×1024×128 仅 2.185 ms · 0 S/P DDR</div></div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- SLIDE 2: SYSTEM ARCHITECTURE -->
+<!-- ===================================================================== -->
+<section class="slide" data-title="一、整体系统架构与路线对比">
+  <div class="s-hdr">
+    <h2>一、整体系统架构（4 层端到端全景）</h2>
+    <span class="s-tag">Architecture</span>
+  </div>
+  <div class="grid-2-wide">
+    <div class="svg-box">
+      <svg viewBox="0 0 740 470" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+          </marker>
+          <marker id="arrg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+          </marker>
+        </defs>
+
+        <!-- Layer 1: Frontends -->
+        <rect x="18" y="12" width="704" height="74" rx="10" fill="#142042" stroke="#38bdf8" stroke-width="1.5"/>
+        <text x="32" y="33" fill="#38bdf8" font-size="13" font-weight="700">L0 · 算子前端双入口（无任何硬件硬编码）</text>
+        <rect x="34" y="42" width="320" height="34" rx="6" fill="#1d2d5c" stroke="#60a5fa"/>
+        <text x="194" y="63" text-anchor="middle" fill="#e8eefc" font-size="12" font-weight="600">标准 Python @triton.jit → TTIR (tt.load / dot / reduce)</text>
+        <rect x="386" y="42" width="320" height="34" rx="6" fill="#1d2d5c" stroke="#818cf8"/>
+        <text x="546" y="63" text-anchor="middle" fill="#e8eefc" font-size="12" font-weight="600">显式 CommonIR (tile.alloc / copy / cube + PR#1421 struct)</text>
+
+        <line x1="194" y1="86" x2="194" y2="108" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)"/>
+        <line x1="546" y1="86" x2="546" y2="108" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)"/>
+
+        <!-- Layer 2: Official C++ MLIR Pipeline -->
+        <rect x="18" y="112" width="704" height="114" rx="10" fill="#13223e" stroke="#818cf8" stroke-width="1.5"/>
+        <text x="32" y="133" fill="#a5b4fc" font-size="13" font-weight="700">L1 · 官方 C++ MLIR 编译管线（flagtree-hexagon-opt · 4 Pass 串联）</text>
+        <rect x="32" y="144" width="154" height="68" rx="7" fill="#1c2c54" stroke="#818cf8"/>
+        <text x="109" y="164" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="700">1. tile-lower-structs</text>
+        <text x="109" y="181" text-anchor="middle" fill="#9ab0dc" font-size="10.5">keep-for-c-emit=true</text>
+        <text x="109" y="197" text-anchor="middle" fill="#9ab0dc" font-size="10.5">保留 PR#1421 结构体</text>
+
+        <line x1="186" y1="178" x2="205" y2="178" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arr)"/>
+        <rect x="208" y="144" width="160" height="68" rx="7" fill="#1c2c54" stroke="#38bdf8"/>
+        <text x="288" y="164" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="700">2. Triton→CommonIR</text>
+        <text x="288" y="181" text-anchor="middle" fill="#9ab0dc" font-size="10.5">5大拓扑识别 + 自动子分块</text>
+        <text x="288" y="197" text-anchor="middle" fill="#9ab0dc" font-size="10.5">生成显式 tile.* + 同步</text>
+
+        <line x1="368" y1="178" x2="387" y2="178" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arr)"/>
+        <rect x="390" y="144" width="152" height="68" rx="7" fill="#1c2c54" stroke="#34d399"/>
+        <text x="466" y="164" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="700">3. VTCM Handoff</text>
+        <text x="466" y="181" text-anchor="middle" fill="#9ab0dc" font-size="10.5">多算子静态槽位规划</text>
+        <text x="466" y="197" text-anchor="middle" fill="#9ab0dc" font-size="10.5">消除中间 DDR 落盘</text>
+
+        <line x1="542" y1="178" x2="561" y2="178" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arr)"/>
+        <rect x="564" y="144" width="144" height="68" rx="7" fill="#1c2c54" stroke="#fbbf24"/>
+        <text x="636" y="164" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="700">4. CommonIR→C++17</text>
+        <text x="636" y="181" text-anchor="middle" fill="#9ab0dc" font-size="10.5">HvxSsaEmitter 纯生成</text>
+        <text x="636" y="197" text-anchor="middle" fill="#9ab0dc" font-size="10.5">TargetSpec 4代适配</text>
+
+        <line x1="370" y1="226" x2="370" y2="248" stroke="#34d399" stroke-width="2" marker-end="url(#arrg)"/>
+
+        <!-- Layer 3: Decoupled 2-Layer Runtime -->
+        <rect x="18" y="252" width="346" height="106" rx="10" fill="#102926" stroke="#34d399" stroke-width="1.6"/>
+        <text x="32" y="273" fill="#34d399" font-size="13" font-weight="700">L2 · 编译器生成纯 ISA 算子（libfthx_*.so）</text>
+        <text x="32" y="294" fill="#d6e2fa" font-size="11.5">• 仅依赖 hexagon_rt_abi.h + hexagon_isa_ops.h</text>
+        <text x="32" y="313" fill="#d6e2fa" font-size="11.5">• 纯 HVX / HMX / UDMA 指令（10~15 KB/算子）</text>
+        <text x="32" y="332" fill="#34d399" font-size="11.5" font-weight="700">• 审计门禁：0 qurt_* · 0 HAP_* · 0 IEEE/vcvt · 0 hexkl</text>
+        <text x="32" y="349" fill="#9ab0dc" font-size="11">• hexagon-clang++ -O3 负责 VLIW 打包与寄存器分配</text>
+
+        <line x1="364" y1="305" x2="394" y2="305" stroke="#fbbf24" stroke-width="2" marker-end="url(#arr)"/>
+        <text x="379" y="296" text-anchor="middle" fill="#fbbf24" font-size="10" font-weight="700">C ABI</text>
+
+        <rect x="398" y="252" width="324" height="106" rx="10" fill="#231d3b" stroke="#fbbf24" stroke-width="1.6"/>
+        <text x="412" y="273" fill="#fbbf24" font-size="13" font-weight="700">L1 · 平台运行时（libflagtree_hexagon_rt.so）</text>
+        <text x="412" y="294" fill="#d6e2fa" font-size="11.5">• 独占所有 OS/平台依赖：QuRT + HAP + DCVS v3</text>
+        <text x="412" y="313" fill="#d6e2fa" font-size="11.5">• 4 常驻 HVX 线程 + 第 5 专用 HMX 异步工作线程</text>
+        <text x="412" y="332" fill="#d6e2fa" font-size="11.5">• 8 MB VTCM 租约 / dmabuf mmap / dlopen 缓存</text>
+        <text x="412" y="349" fill="#fbbf24" font-size="11">• 18.9 KB 一次性部署，支撑全部 Phase 2 &amp; 3 算子</text>
+
+        <line x1="190" y1="358" x2="190" y2="384" stroke="#34d399" stroke-width="2" marker-end="url(#arrg)"/>
+        <line x1="560" y1="358" x2="560" y2="384" stroke="#34d399" stroke-width="2" marker-end="url(#arrg)"/>
+
+        <!-- Layer 4: Hardware -->
+        <rect x="18" y="388" width="704" height="68" rx="10" fill="#181f36" stroke="#475569" stroke-width="1.5"/>
+        <text x="32" y="409" fill="#e2e8f0" font-size="12.5" font-weight="700">Qualcomm Hexagon cDSP 硬件执行层（QCS8550 v73-noieee / QCS9075 v73-ieee / v79 / v81）</text>
+        <rect x="32" y="418" width="155" height="28" rx="5" fill="#1e293b" stroke="#38bdf8"/><text x="109" y="436" text-anchor="middle" fill="#7dd3fc" font-size="11">4×/6× 128B HVX 向量核</text>
+        <rect x="202" y="418" width="155" height="28" rx="5" fill="#1e293b" stroke="#fbbf24"/><text x="279" y="436" text-anchor="middle" fill="#fde68a" font-size="11">HMX 32×32 FP16 矩阵引擎</text>
+        <rect x="372" y="418" width="160" height="28" rx="5" fill="#1e293b" stroke="#34d399"/><text x="452" y="436" text-anchor="middle" fill="#6ee7b7" font-size="11">8 MB VTCM + L1D/L2 Cache</text>
+        <rect x="546" y="418" width="162" height="28" rx="5" fill="#1e293b" stroke="#c084fc"/><text x="627" y="436" text-anchor="middle" fill="#e9d5ff" font-size="11">UserDMA (dmlink/dmpoll)</text>
+      </svg>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h3>为什么选择「CommonIR → C++17」纯生成路线？</h3>
+        <table>
+          <thead><tr><th>技术路线</th><th>核心机制</th><th>局限 / 优势</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>FlagMega</strong></td>
+              <td>算子级微核映射</td>
+              <td><span class="pill r">非通用</span> 新算子/新融合必须手写新微核</td>
+            </tr>
+            <tr>
+              <td><strong>hexagon-mlir</strong></td>
+              <td>Linalg → LLVM IR</td>
+              <td><span class="pill a">软硬件失配</span> 难以表达显式 VTCM 双缓冲、HMX 与 v73 QFloat 状态机</td>
+            </tr>
+            <tr>
+              <td><strong>本方案 (FlagTree CommonIR → C)</strong></td>
+              <td><strong>TTIR → CommonIR → 纯 ISA C++17</strong></td>
+              <td><span class="pill g">兼得通用与极致</span> 任意 SSA 融合自动生成 + 复用 <code>hexagon-clang++</code> 顶配 VLIW 后端</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3 class="green">核心设计哲学（三条红线）</h3>
+        <ul>
+          <li><strong>零算子微核（Zero-Microkernel）</strong>：<code>hexagon_isa_ops.h</code> 只提供寄存器/Tile 级硬件原语（<code>v_exp</code>、<code>v_rcp</code>、<code>hmx_deep_mm</code>、<code>vrmpy</code>），绝不包含 <code>gelu/rmsnorm/softmax/gemm</code> 等算子模板。</li>
+          <li><strong>算子与 OS 彻底解耦</strong>：生成算子不 include 任何 QuRT/HAP 头文件，通过纯 C 虚表调用 Layer-1，确保可移植至 FastRPC / QNN HTP / 模拟器。</li>
+          <li><strong>芯片中性 IR + TargetSpec 参数化</strong>：一份 CommonIR 经 <code>TargetSpec</code> 即可生成 <code>v73-noieee</code>（QFloat）或 <code>v73-ieee/v79/v81</code>（原生 IEEE HVX）。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- SLIDE 3: DECOUPLED 2-LAYER RUNTIME -->
+<!-- ===================================================================== -->
+<section class="slide" data-title="二、双层解耦运行时与 PR#1421 ABI">
+  <div class="s-hdr">
+    <h2>二、双层解耦运行时边界（为什么 Layer-2 实现 0 QuRT / 0 HAP）</h2>
+    <span class="s-tag">Decoupled Runtime</span>
+  </div>
+  <p class="lead">解决「为什么会有 qurt / hap」的根本答案：OS 线程、电源投票与 VTCM 分配属于<strong>平台底座（Layer 1）</strong>，而不属于<strong>编译器生成的算子代码（Layer 2）</strong>。</p>
+  <div class="grid-2">
+    <div class="col">
+      <div class="card">
+        <h3>纯 C 虚表契约（<code>hexagon_rt_abi.h</code>, 118 行）</h3>
+<pre><code><span class="kw">struct</span> <span class="ty">FlagTreeHexagonRt</span> {
+  uint32_t abi_version, num_hvx_threads, max_vtcm_bytes;
+  <span class="ty">FlagTreeUdmaChannel</span> *udma;   <span class="cm">// 每线程 128B 对齐 UDMA 环</span>
+  <span class="kw">void</span> *impl;
+  <span class="cm">// 1. 4T/6T 常驻 HVX 线程池 (spin-then-futex, 零协程)</span>
+  <span class="kw">void</span> (*<span class="fn">parallel_for</span>)(<span class="kw">void</span>*, <span class="ty">FlagTreeThreadFn</span>, <span class="kw">void</span>*);
+  <span class="cm">// 2. 第 5 专用 HMX 异步硬件线程 (真 HVX || HMX 重叠)</span>
+  <span class="kw">void</span> (*<span class="fn">hmx_submit</span>)(<span class="kw">void</span>*, <span class="ty">FlagTreeHmxFn</span>, <span class="kw">void</span>*);
+  <span class="kw">void</span> (*<span class="fn">hmx_wait</span>)(<span class="kw">void</span>*);
+  <span class="cm">// 3. VTCM + HMX 资源租约与硬件锁 (由 Layer-1 调 HAP)</span>
+  uint8_t* (*<span class="fn">vtcm_acquire</span>)(<span class="kw">void</span>*, uint32_t, <span class="kw">int</span>, uint32_t*, <span class="kw">void</span>**);
+  <span class="kw">void</span>     (*<span class="fn">vtcm_release</span>)(<span class="kw">void</span>*, <span class="kw">void</span>*);
+  <span class="kw">int</span>      (*<span class="fn">hmx_lock</span>)(<span class="kw">void</span>*, <span class="kw">void</span>*);
+  <span class="kw">int</span>      (*<span class="fn">hmx_unlock</span>)(<span class="kw">void</span>*, <span class="kw">void</span>*);
+  <span class="cm">// 4. Cache 维护 + 高精度计时</span>
+  <span class="kw">void</span>     (*<span class="fn">cache_clean_inv</span>)(<span class="kw">void</span>*, uint32_t);
+  uint64_t (*<span class="fn">time_us</span>)(<span class="kw">void</span>*);
+};</code></pre>
+      </div>
+      <div class="card">
+        <h3 class="amber">PR #1421 结构体保真与 64b→32b 指针重定位</h3>
+        <ul>
+          <li><code>tile-lower-structs="keep-for-c-emit=true"</code> 保留 <code>!tile.struct</code> / <code>!tile.array</code> 与 GEP。</li>
+          <li><code>CommonIRToHexagonC</code> 自动生成对齐一致的 C++ <code>struct</code> 及编译期 <code>static_assert(sizeof/offsetof)</code>，杜绝 ARM64(64b) 与 DSP(32b) ABI 错位。</li>
+          <li>结构体中指针字段按 <code>(dmabuf_slot &lt;&lt; 32) | byte_offset</code> 编码，生成代码自动插入 <code>ft_hx::relocate_ptr&lt;T&gt;()</code> 在 DSP 侧零开销还原 32-bit VA。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h3 class="green">Layer-1 vs Layer-2 严格职责隔离</h3>
+        <table>
+          <thead><tr><th>维度</th><th>Layer 1（<code>libflagtree_hexagon_rt.so</code>）</th><th>Layer 2（<code>libfthx_*.so</code>）</th></tr></thead>
+          <tbody>
+            <tr><td><strong>所有权</strong></td><td>框架固定维护（1 个 18.9 KB `.so`）</td><td>编译器为每个算子自动生成</td></tr>
+            <tr><td><strong>OS 依赖</strong></td><td>QuRT 线程池 / HAP DCVS / VTCM / mmap</td><td><span class="hi">ZERO</span>（不链接任何 QuRT/HAP）</td></tr>
+            <tr><td><strong>编译期隔离</strong></td><td>引入 Hexagon SDK OS 头文件</td><td><span class="hi">编译命令无 QuRT/HAP `-I` 路径</span></td></tr>
+            <tr><td><strong>动态分配</strong></td><td>静态 BSS 池（0 `malloc`）</td><td><span class="hi">0 `malloc/free`</span></td></tr>
+            <tr><td><strong>硬件指令</strong></td><td>调度分发 + FastRPC 16B 包解析</td><td>纯 HVX / HMX / UDMA (`dmlink`)</td></tr>
+            <tr><td><strong>二进制体积</strong></td><td>18,984 B（含 dlopen 算子缓存）</td><td>10,808 ~ 15,360 B</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3 class="purple">4 代 Hexagon 跨平台编译支持（<code>TargetSpec.h</code>）</h3>
+        <table>
+          <thead><tr><th>Target</th><th><code>-march</code></th><th>HVX 浮点指令集</th><th>线程</th><th>编译审计</th></tr></thead>
+          <tbody>
+            <tr><td><code>v73-noieee</code> (QCS8550)</td><td><code>v73</code></td><td>QFloat <code>Vqf32</code> 状态机（0 IEEE/vcvt）</td><td>4T+HMX</td><td><span class="pill g">实机+审计 PASS</span></td></tr>
+            <tr><td><code>v73-ieee</code> (QCS9075)</td><td><code>v73</code></td><td>原生 IEEE <code>-mhvx-ieee-fp</code></td><td>4T+HMX</td><td><span class="pill g">交叉审计 PASS</span></td></tr>
+            <tr><td><code>v79</code></td><td><code>v79</code></td><td>原生 IEEE HVX <code>Vsf</code></td><td>4T+HMX</td><td><span class="pill g">交叉审计 PASS</span></td></tr>
+            <tr><td><code>v81</code></td><td><code>v81</code></td><td>原生 IEEE HVX <code>Vsf</code></td><td>6T+HMX</td><td><span class="pill g">交叉审计 PASS</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- SLIDE 4: OPERATOR <-> COMMONIR <-> C RELATIONSHIP -->
+<!-- ===================================================================== -->
+<section class="slide" data-title="三、算子 ↔ CommonIR ↔ C++17 三层关系">
+  <div class="s-hdr">
+    <h2>三、核心关系：算子 ↔ CommonIR ↔ C++17 代码如何精准分工？</h2>
+    <span class="s-tag">Core Relationship</span>
+  </div>
+  <p class="lead"><strong>一句话本质</strong>：<strong>算子</strong>定义「算什么」（纯数学 DAG），<strong>CommonIR</strong> 定义「数据怎么搬、在哪驻留、谁与谁同步」（显式片上数据流），<strong>C++17</strong> 定义「怎么在 HVX/HMX/UDMA 上跑出极限周期」（寄存器与流水线级纯生成）。</p>
+  <div class="svg-box" style="margin-bottom:14px;">
+    <svg viewBox="0 0 1120 265" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+        </marker>
+      </defs>
+      <!-- Col 1: Operator -->
+      <rect x="12" y="14" width="320" height="236" rx="12" fill="#152142" stroke="#60a5fa" stroke-width="1.8"/>
+      <text x="28" y="40" fill="#60a5fa" font-size="15" font-weight="700">1. 算子层（Operator / TTIR）</text>
+      <text x="28" y="60" fill="#9ab0dc" font-size="12">关注「数学语义」，完全硬件无关</text>
+      <rect x="26" y="74" width="292" height="44" rx="7" fill="#0d152c" stroke="#334155"/>
+      <text x="38" y="92" fill="#e2e8f0" font-size="11.5" font-weight="700">访存意图</text>
+      <text x="38" y="109" fill="#9ab0dc" font-size="11">tt.load / tt.store / tt.get_program_id</text>
+      <rect x="26" y="126" width="292" height="44" rx="7" fill="#0d152c" stroke="#334155"/>
+      <text x="38" y="144" fill="#e2e8f0" font-size="11.5" font-weight="700">融合计算图（任意 SSA DAG）</text>
+      <text x="38" y="161" fill="#9ab0dc" font-size="11">arith.* / math.exp,tanh,rsqrt / tt.reduce / tt.dot</text>
+      <rect x="26" y="178" width="292" height="58" rx="7" fill="#0d152c" stroke="#334155"/>
+      <text x="38" y="196" fill="#60a5fa" font-size="11.5" font-weight="700">不感知的硬件细节：</text>
+      <text x="38" y="213" fill="#9ab0dc" font-size="11">× VTCM 大小与分块  × UDMA 双缓冲</text>
+      <text x="38" y="228" fill="#9ab0dc" font-size="11">× QFloat/IEEE 差异  × HMX 32×32 Tile 布局</text>
+
+      <!-- Arrow 1->2 -->
+      <line x1="332" y1="132" x2="388" y2="132" stroke="#38bdf8" stroke-width="2.4" marker-end="url(#ar2)"/>
+      <text x="360" y="114" text-anchor="middle" fill="#7dd3fc" font-size="10.5" font-weight="700">Pass 1-3</text>
+      <text x="360" y="148" text-anchor="middle" fill="#9ab0dc" font-size="10">自动子分块</text>
+      <text x="360" y="161" text-anchor="middle" fill="#9ab0dc" font-size="10">拓扑/驻留分析</text>
+
+      <!-- Col 2: CommonIR -->
+      <rect x="392" y="14" width="340" height="236" rx="12" fill="#172047" stroke="#a78bfa" stroke-width="1.8"/>
+      <text x="408" y="40" fill="#c4b5fd" font-size="15" font-weight="700">2. CommonIR 层（FLIR tile.*）</text>
+      <text x="408" y="60" fill="#9ab0dc" font-size="12">芯片中性的「片上存储 + 异构流水」契约</text>
+      <rect x="406" y="74" width="312" height="44" rx="7" fill="#0d152c" stroke="#334155"/>
+      <text x="418" y="92" fill="#e2e8f0" font-size="11.5" font-weight="700">显式片上 Buffer &amp; 生命周期</text>
+      <text x="418" y="109" fill="#c4b5fd" font-size="11">tile.alloc {space=sram, policy=DoubleBuffer, lifetime}</text>
+      <rect x="406" y="126" width="312" height="44" rx="7" fill="#0d152c" stroke="#334155"/>
+      <text x="418" y="144" fill="#e2e8f0" font-size="11.5" font-weight="700">显式异步 DMA 与流水同步</text>
+      <text x="418" y="161" fill="#c4b5fd" font-size="11">tile.copy(DMA_IN/OUT) · set_flag / wait_flag</text>
+      <rect x="406" y="178" width="312" height="58" rx="7" fill="#0d152c" stroke="#334155"/>
+      <text x="418" y="196" fill="#e2e8f0" font-size="11.5" font-weight="700">矩阵引擎 &amp; ABI 结构体保留</text>
+      <text x="418" y="213" fill="#c4b5fd" font-size="11">tile.cube_launch / cube_wait · tile.reduce</text>
+      <text x="418" y="228" fill="#c4b5fd" font-size="11">!tile.struct / struct_gep · 计算 SSA 完整保留</text>
+
+      <!-- Arrow 2->3 -->
+      <line x1="732" y1="132" x2="788" y2="132" stroke="#38bdf8" stroke-width="2.4" marker-end="url(#ar2)"/>
+      <text x="760" y="114" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">Pass 4</text>
+      <text x="760" y="148" text-anchor="middle" fill="#9ab0dc" font-size="10">纯生成代码</text>
+      <text x="760" y="161" text-anchor="middle" fill="#9ab0dc" font-size="10">SSA→HVX</text>
+
+      <!-- Col 3: C++17 -->
+      <rect x="792" y="14" width="316" height="236" rx="12" fill="#102926" stroke="#34d399" stroke-width="1.8"/>
+      <text x="808" y="40" fill="#34d399" font-size="15" font-weight="700">3. C++17 纯 ISA 层（Layer-2）</text>
+      <text x="808" y="60" fill="#9ab0dc" font-size="12">精确映射至硬件指令与寄存器约束</text>
+      <rect x="806" y="74" width="288" height="44" rx="7" fill="#091a19" stroke="#1e4d45"/>
+      <text x="818" y="92" fill="#e2e8f0" font-size="11.5" font-weight="700">VTCM 分区 + UDMA 乒乓循环</text>
+      <text x="818" y="109" fill="#6ee7b7" font-size="11">udma_copy_1d(dmlink) / udma_wait_desc(dmpoll)</text>
+      <rect x="806" y="126" width="288" height="44" rx="7" fill="#091a19" stroke="#1e4d45"/>
+      <text x="818" y="144" fill="#e2e8f0" font-size="11.5" font-weight="700">HvxSsaEmitter 自动生成向量体</text>
+      <text x="818" y="161" fill="#6ee7b7" font-size="11">U=4 展开 + SF/QF32 状态机 + 冷尾标量函数</text>
+      <rect x="806" y="178" width="288" height="58" rx="7" fill="#091a19" stroke="#1e4d45"/>
+      <text x="818" y="196" fill="#e2e8f0" font-size="11.5" font-weight="700">异构协同（5T HMX / vrmpy）</text>
+      <text x="818" y="213" fill="#6ee7b7" font-size="11">mxmem:deep + 4T vshuff 打包 + 无锁环同步</text>
+      <text x="818" y="228" fill="#6ee7b7" font-size="11">clang++ -O3 → 零禁用指令 `.so`</text>
+    </svg>
+  </div>
+  <div class="grid-3">
+    <div class="card">
+      <h3>为什么 CommonIR 不可或缺？</h3>
+      <p>如果直接从 TTIR 生成 C，多算子 VTCM 驻留、双缓冲与 Ascend/Hexagon 跨芯片复用的中间契约会彻底丢失。FLIR CommonIR（仅扩展 8 个芯片中性枚举：`SRAM`/`Matrix`/`DMA_IN`/`DMA_OUT` 等，100% 兼容 Ascend）让内存搬运与同步成为<strong>可检查、可验证、可变换</strong>的一等 IR。</p>
+    </div>
+    <div class="card">
+      <h3 class="purple">为什么计算图保留原生 SSA？</h3>
+      <p>CommonIR 只接管<strong>数据搬运（tile.alloc/copy/flag）与引擎边界（cube_launch/reduce）</strong>，而内部计算保持 <code>arith.* / math.*</code> SSA。这样 <code>HvxSsaEmitter</code> 能对<strong>任意未见过的公式</strong>（如盲测 <code>PolyCom</code>、<code>QuickGELU</code>、<code>MatMul+GELU</code>）直接生成融合 HVX，实现真正通用。</p>
+    </div>
+    <div class="card">
+      <h3 class="green">为什么输出 C++17 而不是 LLVM IR？</h3>
+      <p>Hexagon 是 4-slot VLIW + 32 HVX 向量寄存器 + 显式软件流水（<code>loop0</code>）架构。生成结构清晰的 C++17 + Hexagon 内建原语，可完整吃满高通官方 <code>hexagon-clang++ 19.0</code> 的 packetizer、指令调度与循环软流水，同时生成代码 100% 人类可读可审。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- SLIDE 5: CONCRETE MAPPING #1 (ELEM & ROW BUNDLE) -->
+<!-- ===================================================================== -->
+<section class="slide" data-title="四、逐层映射实例（1）：向量融合与多算子 VTCM">
+  <div class="s-hdr">
+    <h2>四、映射实例（1）：算子 → CommonIR → C++17 逐行对照（向量 &amp; 多算子 Bundle）</h2>
+    <span class="s-tag">Lowering Walkthrough 1</span>
+  </div>
+  <p class="lead">以 <code>@triton.jit SwiGLU+Bias+Res</code>（超大 <code>BLOCK=16384</code>）与 <code>Bundled RMSNorm → Residual</code> 为例，展示三层代码的一一对应关系。</p>
+  <div class="grid-3">
+    <div class="card">
+      <h3>① 算子输入（Triton / 显式 IR）</h3>
+<pre><code><span class="cm">// SwiGLU: BLOCK=16384 超出单线程 VTCM!</span>
+<span class="kw">tt.func</span> <span class="fn">@swiglu_bias_res</span>(%g,%b,%u,%r,%o) {
+  %gate = tt.load %g_ptrs : tensor&lt;16384xf32&gt;
+  %bias = tt.load %b_ptrs : tensor&lt;16384xf32&gt;
+  %up   = tt.load %u_ptrs : tensor&lt;16384xf32&gt;
+  %res  = tt.load %r_ptrs : tensor&lt;16384xf32&gt;
+  <span class="cm">// 任意 SSA 计算图:</span>
+  %x = arith.addf %gate, %bias
+  %e = math.exp (arith.negf %x)
+  %s = arith.divf %x, (arith.addf 1.0, %e)
+  %y = arith.addf (arith.mulf %s, %up), %res
+  tt.store %o_ptrs, %y
+}
+
+<span class="cm">// 多算子 Bundle: RMSNorm -&gt; Residual</span>
+<span class="cm">// 两个独立 tt.func 共享同一 VTCM 槽位:</span>
+%h = tile.alloc {space=10, <span class="str">lifetime=1</span>,
+                 comment=<span class="str">"rms_to_res"</span>}
+     : !tile.buf&lt;[4096], f32, <span class="ty">sram</span>&gt;</code></pre>
+    </div>
+    <div class="card">
+      <h3 class="purple">② CommonIR（自动子分块 + 显式搬运）</h3>
+<pre><code><span class="cm">// Pass 2 自动判定: 16384*4B*5*2 &gt; budget</span>
+<span class="cm">// → 自动降为 sub_tile_elems = 4096!</span>
+<span class="kw">attributes</span> {
+  hexagon.schedule = <span class="str">"elem_1d"</span>,
+  hexagon.auto_subtiled = <span class="num">true</span>,
+  hexagon.sub_tile_elems = <span class="num">4096</span>
+}
+%bg = tile.alloc {space=<span class="num">10</span>, shape=[<span class="num">4096</span>],
+      policy=<span class="num">1</span> <span class="cm">/*DoubleBuffer*/</span>} : &lt;[4096],f32,sram&gt;
+tile.copy %g -&gt; %bg {engine=<span class="num">7</span> <span class="cm">/*DMA_IN*/</span>}
+tile.set_flag(PIPE_DMA_IN -&gt; PIPE_VECTOR, ev0)
+tile.wait_flag(PIPE_DMA_IN -&gt; PIPE_VECTOR, ev0)
+%gate = tile.to_tensor %bg
+  <span class="cm">// ... 原生 arith/math SSA 100% 保留 ...</span>
+tile.store_tensor %y -&gt; %bo
+tile.copy %bo -&gt; %o {engine=<span class="num">8</span> <span class="cm">/*DMA_OUT*/</span>}
+
+<span class="cm">// Pass 3 静态规划多算子 VTCM 槽位:</span>
+<span class="cm">// rms_to_res 标记 hexagon.vtcm_resident</span>
+<span class="cm">// 消除 Stage0→Stage1 之间的 DDR 写回与重读</span></code></pre>
+    </div>
+    <div class="card">
+      <h3 class="green">③ 生成的 Layer-2 纯 ISA C++17</h3>
+<pre><code><span class="cm">// 4T 双缓冲 L2-bypass UDMA 骨架 (自动生成)</span>
+<span class="kw">for</span> (uint32_t t = <span class="num">0</span>; t &lt; ntiles; ++t) {
+  <span class="kw">if</span> (t+<span class="num">1</span> &lt; ntiles) <span class="fn">issue_in</span>(t+<span class="num">1</span>, nxt);
+  ft_hx::<span class="fn">udma_wait_desc</span>(in_done[cur]);
+  <span class="fn">compute_tile_hvx</span>(cnt, s_in0[cur], ...);
+  out_done[cur] = ft_hx::<span class="fn">udma_copy_1d</span>(...);
+}
+<span class="cm">// HvxSsaEmitter 纯生成 U=4 + 懒加载主循环:</span>
+<span class="kw">for</span> (; vi + <span class="num">4</span> &lt;= nvec; vi += <span class="num">4</span>) {
+  HVX_Vector _ld0[<span class="num">4</span>] = ...; <span class="cm">// 首次使用时才 load!</span>
+  _add[u] = Q6_Vqf32_vadd_VsfVsf(_ld0[u], _ld1[u]);
+  _sf[u]  = Q6_Vsf_equals_Vqf32(_add[u]);
+  ft_hx::<span class="fn">v_exp_sf_n</span>&lt;<span class="num">4</span>&gt;(_exp);
+  ft_hx::<span class="fn">v_rcp_sf_n</span>&lt;<span class="num">4</span>&gt;(_rcp); <span class="cm">// 3步残差牛顿</span>
+  v_out0[vi+u] = ...;
+}
+<span class="cm">// 冷尾隔离: 0 寄存器污染</span>
+<span class="kw">if</span> (__builtin_expect((n &amp; <span class="num">31u</span>) != <span class="num">0</span>, <span class="num">0</span>))
+  <span class="fn">compute_tail_scalar</span>(nvec &lt;&lt; <span class="num">5</span>, n, ...);</code></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- SLIDE 6: CONCRETE MAPPING #2 (HMX, FLASHATTN, QUANT) -->
+<!-- ===================================================================== -->
+<section class="slide" data-title="五、逐层映射实例（2）：矩阵、注意力与量化">
+  <div class="s-hdr">
+    <h2>五、映射实例（2）：HMX 融合、FlashAttention 与量化矩阵的统一 Lowering</h2>
+    <span class="s-tag">Lowering Walkthrough 2</span>
+  </div>
+  <p class="lead">三类计算密集/访存密集核心算子走<strong>同一套 CommonIR 抽象与 SSA Epilogue 生成器</strong>，无需为新激活或新融合修改编译器后端。</p>
+  <div class="grid-3">
+    <div class="card">
+      <h3>A. HMX MatMul + 任意融合 Epilogue</h3>
+<pre><code><span class="cm">// 算子: tt.dot + 任意 SSA (Bias/SiLU/GELU)</span>
+%acc = tt.dot %a, %b, %zero
+%out = <span class="cm">/* 任意 arith/math Epilogue */</span>
+
+<span class="cm">// ↓ CommonIR (tile.cube_launch)</span>
+tile.cube_launch a(%ba) b(%bb) acc(%bacc)
+  {mma=<span class="str">"32x32x32_f32_f16_f16"</span>}
+%acc = tile.to_tensor %bacc
+%out = <span class="cm">/* 保留原始 SSA 图 */</span>
+
+<span class="cm">// ↓ C++17 (5T 异步 HVX || HMX)</span>
+<span class="cm">// 1. 4T HVX: vshuff(-2) 打包 A/B (Ping-Pong B)</span>
+<span class="cm">// 2. 5th HMX: mxclracc + mxmem:deep + after</span>
+<span class="cm">// 3. 4T HVX: HvxSsaEmitter(U=4) 直接编译</span>
+<span class="cm">//    acc 之后的所有 SSA 节点!</span>
+<span class="fn">hvx_unpack_acc_rowpair_qf32</span>(accv[p], a0, a1);
+<span class="cm">// 实测: 换 SiLU→GELU 0 行编译器改动!</span></code></pre>
+    </div>
+    <div class="card">
+      <h3 class="amber">B. FlashAttention Prefill (多阶段 VTCM)</h3>
+<pre><code><span class="cm">// 算子: 双 tt.dot + Softmax</span>
+%s = tt.dot %q, %k, %z0
+%p = math.exp (arith.mulf %s, %scale)
+%o = tt.dot (arith.truncf %p), %v, %z0
+
+<span class="cm">// ↓ CommonIR (2× tile.cube_launch)</span>
+<span class="cm">// Pass 2 自动识别 cubeCount >= 2</span>
+hexagon.schedule = <span class="str">"flash_attn_prefill"</span>
+
+<span class="cm">// ↓ C++17 (全 VTCM 零 S/P DDR)</span>
+<span class="cm">// 1. 4T HVX 5级 vshuff 打包 K^T + Q/V</span>
+<span class="cm">// 2. 5th HMX: QK^T(g) → s_ring[g&amp;1]</span>
+<span class="cm">// 3. 4T HVX: 单指令 scale*log2e 解包 +</span>
+<span class="cm">//    2-insn Causal Mask + deg-3 exp2 +</span>
+<span class="cm">//    0-vcvt P→HMX 直写 p_ring[g&amp;1]</span>
+<span class="cm">// 4. 5th HMX: PV(g-1) → o_ring[(g-1)&amp;1]</span>
+<span class="cm">// 5. 4T HVX: O_acc 缩放累加 → v_store_nt</span></code></pre>
+    </div>
+    <div class="card">
+      <h3 class="green">C. Q8_0 / W4A16 量化矩阵 + 任意 Epilogue</h3>
+<pre><code><span class="cm">// 算子/CommonIR: i8 权重 + quant_mode</span>
+tt.func @q_proj(...)
+  attributes {hexagon.quant_mode = <span class="str">"w4a16"</span>}
+tile.cube_launch a(%x) b(%w_i8) acc(%acc)
+%out = <span class="fn">SiLU</span>(arith.addf %acc, %bias)
+
+<span class="cm">// ↓ C++17 (纯 ISA vrmpy + L1D 激活)</span>
+<span class="cm">// 1. 激活 X→X_q/X_s/X_zsum 驻留 L1D 静态区</span>
+<span class="cm">//    (Q6_Vw_equals_Vsf 1-cycle 精确取整)</span>
+<span class="cm">// 2. 4T 双缓冲 L2-bypass UDMA 流式读权重</span>
+<span class="cm">// 3. W4A16: 3指令无符号4b解包 + vrmpy_VubRb</span>
+<span class="cm">//    Q8_0 : 128 MACs/insn vrmpy_VbVb</span>
+<span class="cm">// 4. 1指令 Q6_Wqf32_vmpy_VhfVhf 解包双组缩放</span>
+<span class="cm">// 5. HvxSsaEmitter(U=1/U=4) 自动生成融合</span>
+<span class="cm">//    Bias / Bias+SiLU (0 µs 额外开销!)</span></code></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- SLIDE 7: 5 GENERAL EXECUTION TOPOLOGIES -->
+<!-- ===================================================================== -->
+<section class="slide" data-title="六、5 大通用执行拓扑与自动调度矩阵">
+  <div class="s-hdr">
+    <h2>六、5 大通用执行拓扑（Topology Dispatcher 全景）</h2>
+    <span class="s-tag">5 Topologies</span>
+  </div>
+  <p class="lead">编译器不识别「算子名字」（如 SwiGLU / LayerNorm / RMSNorm），而是通过<strong>结构化 IR 特征</strong>自动分派至 5 种通用硬件执行骨架，内部计算全部由 SSA 引擎纯生成。</p>
+  <div class="card" style="margin-bottom:14px;">
+    <table>
+      <thead>
+        <tr>
+          <th>拓扑 ID (`hexagon.schedule`)</th>
+          <th>IR 自动识别特征</th>
+          <th>并行与内存调度模式</th>
+          <th>硬件执行引擎</th>
+          <th>覆盖算子举例（零特化）</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>elem_1d</code></td>
+          <td>无 <code>dot</code>、无 <code>reduce</code>、单 Stage</td>
+          <td>4T 1D 切分 + 自动子分块（≤4096）+ 双缓冲 L2-bypass UDMA</td>
+          <td>4T HVX (U=4 + 冷尾)</td>
+          <td>SwiGLU+Bias+Res、GELU-tanh、QuickGELU、盲测 PolyCom</td>
+        </tr>
+        <tr>
+          <td><code>row_parallel</code></td>
+          <td>含 <code>tt.reduce</code> / <code>tile.reduce</code> 或多 Stage Bundle</td>
+          <td>4T 按行切分 + 权重广播驻留 + 多算子 VTCM Handoff + <code>exp</code> VTCM 缓存</td>
+          <td>4T HVX (多 Pass 归约 + 切片 DCE)</td>
+          <td>Softmax、RMSNorm、LayerNorm、<strong>Bundled RMSNorm→Residual</strong></td>
+        </tr>
+        <tr>
+          <td><code>cube_gemm</code></td>
+          <td>含 1 个 <code>tt.dot</code> / <code>tile.cube_launch</code> (FP16)</td>
+          <td>4T HVX <code>vshuff</code> 在线打包（Ping-Pong B）+ 2-strip C-ring</td>
+          <td>5th HMX ∥ 4T HVX (U=4 SSA Epilogue)</td>
+          <td>MatMul+Bias、MatMul+Bias+SiLU、MatMul+Bias+GELU</td>
+        </tr>
+        <tr>
+          <td><code>flash_attn_prefill</code></td>
+          <td>含 ≥2 个 <code>tt.dot</code> / <code>tile.cube_launch</code></td>
+          <td>2-Head 乒乓 VTCM + 2-slot 单调代际环（0 中间 S/P DDR）</td>
+          <td>5th HMX (QKᵀ+PV) ∥ 4T HVX (Online Softmax)</td>
+          <td>Full / Causal FlashAttention Prefill (`D=64/128`, `S≤2048`)</td>
+        </tr>
+        <tr>
+          <td><code>quant_matmul</code></td>
+          <td><code>hexagon.quant_mode</code> 或权重类型 <code>i8/i4</code></td>
+          <td>激活驻留 L1D 缓存 + 4T 双缓冲 L2-bypass UDMA 权重流 + 4行复用</td>
+          <td>4T HVX <code>vrmpy</code> + U=1/4 SSA Epilogue</td>
+          <td>Q8_0 / W4A16 Linear (`M=1..16`) + 任意融合 Bias/SiLU/GELU</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="cyan">通用性硬核实证（零编译器修改）</h3>
+      <ul>
+        <li><strong>盲测 <code>PolyCom</code></strong>（<code>N=500,003</code> 素数长度，含多项式+abs+rsqrt+exp+select）：0 行后端修改，直接编译通过，QCS8550 实测 <strong>36.97 GB/s</strong>、<code>max_err=8.34e-7</code>。</li>
+        <li><strong><code>MatMul+Bias+GELU</code></strong> &amp; <strong><code>W4A16+Bias+SiLU</code></strong>：仅替换 MLIR 尾部 SSA 节点，自动生成新融合内核，分别达 <strong>3.488 TFLOPS</strong> 与 <strong>46.82 GB/s</strong>。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="amber">后端自研 Pass 协同机制</h3>
+      <ul>
+        <li><strong>后向切片 DCE（Per-Pass Backward-Slice DCE）</strong>：<code>row_parallel</code> 归约 Pass 仅加载参与归约的张量，自动剔除死权重搬运；Softmax 中间 <code>exp</code> 结果自动物化到 16KB VTCM 槽，消除 50% 重复 <code>exp</code> 计算。</li>
+        <li><strong>广播权重自动判定</strong>：<code>dependsOnProgramId()</code> 静态追踪指针是否依赖 <code>program_id</code>，将 RMSNorm/LayerNorm 权重自动一次搬入 VTCM 复用。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- SLIDE 8: OPTIMIZATION METHODOLOGY 1 (HVX ALU & PRECISION) -->
+<!-- ===================================================================== -->
+<section class="slide" data-title="七、优化思路（一）：HVX 算术、流水与精度">
+  <div class="s-hdr">
+    <h2>七、优化思路（一）：HVX 算术状态机、4 周期流水与数值精度</h2>
+    <span class="s-tag">Optimization · HVX</span>
+  </div>
+  <p class="lead">QCS8550 (`v73-noieee`) 没有 IEEE HVX 浮点加乘指令，只有 QFloat (`Vqf32`) 流水线。以下 4 项编译器级优化彻底打通速度与精度。</p>
+  <div class="grid-2">
+    <div class="col">
+      <div class="card">
+        <h3>1. <code>SF / QF32_CLEAN / QF32_DIRTY</code> 寄存器状态机</h3>
+        <ul>
+          <li><strong>问题</strong>：盲目每次加乘都转回 IEEE <code>Vsf</code> 会浪费 33% ALU 发射槽；而不做归一化连续做 <code>Vqf32</code> 加减会因 QFloat 截断发生严重有效位抵消（实测量化累加误差飙升至 <code>8.22e-2</code>）。</li>
+          <li><strong>优化</strong>：<code>HvxSsaEmitter</code> 静态追踪每个 SSA 值格式——连续同向加法保持 <code>QF32</code>，乘法输入或长链累加前按需归一化并缓存 <code>sfCache</code>，把误差压回 <strong><code>2.6e-6</code></strong> 同时消除冗余转换。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 class="green">2. 3 步残差牛顿倒数 + LowReg Horner <code>exp</code></h3>
+        <ul>
+          <li><strong>精度突破</strong>：传统牛顿 <code>y*(2-dy)</code> 在 QFloat 截断下卡死在 <code>~1e-5</code>；改为残差形式 <code>nr = d*y - 1; y = y + y*(-nr)</code>，每步仅 2 次 <code>Vsf</code> 转换，SwiGLU 误差从 <code>9.6e-5</code> 暴降至 <strong><code>2.86e-6</code>（33.5× 提升）</strong>。</li>
+          <li><strong>零溢栈权衡</strong>：对比 Estrin（28 活 V-reg → 溢栈降速 11%）与 LowReg Horner deg-7（仅 12 活 V-reg），实机证实在 32 向量寄存器架构上低寄存器压力完胜低延迟树。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h3 class="amber">3. 4 周期流水线定律：<code>U = 4</code> + 懒加载 + 硬件 <code>loop0</code></h3>
+        <ul>
+          <li><strong>反直觉实机结论</strong>：我们曾尝试将融合循环改为 <code>U = 2</code> 把栈溢出从 47 降到 0，但 QCS8550 实机反而<strong>慢了 30%~37%</strong>！因为 Hexagon HVX <code>Vqf32</code> 延迟为 4 周期，<code>U = 2</code> 会导致 50% 流水线气泡。</li>
+          <li><strong>终极方案</strong>：坚持 <code>U = 4</code> 满载 4 级流水 + <strong>懒加载输入</strong>（<code>lazyVecLoad</code>，用到才读，减少 8+ 跨 <code>exp/rcp</code> 活寄存器）+ 禁用外层 <code>#pragma unroll</code> 启用 Hexagon 零开销硬件 <code>loop0</code> + 冷尾 <code>noinline, cold</code> 隔离。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 class="rose">4. 1-cycle <code>Q6_Vw_equals_Vsf</code> 破解 QFloat 魔数偏移</h3>
+        <ul>
+          <li><strong>硬件陷阱发现</strong>：在 <code>v73-noieee</code> 上，经典的 <code>x + 12582912.0f</code> 取整技巧因 QFloat 舍入偏置导致 <code>0.0 + 12582912 = 12582913 (+1)</code>，导致量化与 <code>exp2(0)</code> 全部偏 1 档！</li>
+          <li><strong>一剑封喉</strong>：经 <code>hexagon-sim</code> 与 <code>objdump</code> 证实 <code>Q6_Vw_equals_Vsf</code>（<code>V6_vconv_w_sf</code>）在 <code>v73-noieee</code> <strong>完全合法且仅 1 周期</strong>！直接用于激活量化（<code>2.6e-6</code> 精度）与 3 阶 Chebyshev <code>exp2</code>（<code>5.7e-5</code> 误差）。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- SLIDE 9: OPTIMIZATION METHODOLOGY 2 (MEMORY, UDMA & VTCM) -->
+<!-- ===================================================================== -->
+<section class="slide" data-title="八、优化思路（二）：存储层级、UDMA 与 L1D 奇迹">
+  <div class="s-hdr">
+    <h2>八、优化思路（二）：存储层级、UDMA 消融与 L1D 缓存 12.8× 奇迹</h2>
+    <span class="s-tag">Optimization · Memory</span>
+  </div>
+  <div class="grid-2">
+    <div class="col">
+      <div class="card">
+        <h3 class="rose">1. 项目最大微架构发现：VTCM 标量 Bank 冲突（6×–12.8× 提速！）</h3>
+        <p><strong>现象</strong>：Phase 3 Round 3 中，<code>W4A16 M=1 2560²</code> 仅跑出 <code>549 µs (6.77 GB/s)</code>，且 <code>M=4</code> 线性变慢 4×（卡死在 27 GOPS），反汇编却显示内循环零溢栈且仅需 ~30 µs！</p>
+        <p><strong>根因定位</strong>：Hexagon VTCM 对 128B HVX <code>vmem()</code> 极快，但<strong>对 32-bit 标量 <code>memw()</code> 不走 L1D 缓存</strong>！我们将 <code>x_q/x_s/x_zsum</code> 放在 VTCM 中，导致 4 个硬件线程疯狂争用同一 VTCM Bank（实测 ~45 周期/次标量读）。</p>
+        <p><strong>3 行代码修复</strong>：将标量高频广播的 <code>x_q/x_s/x_zsum</code>（仅 2.5~40 KB）迁入 <strong>L1D/L2 缓存静态区</strong>（1 周期 4T 并发命中），大权重 <code>W_q/W_s</code> 继续走 VTCM 双缓冲 UDMA：</p>
+        <table>
+          <thead><tr><th>用例 (Qwen3-4B)</th><th>VTCM 激活 (R3)</th><th>L1D 激活 (R4)</th><th>提速倍数</th></tr></thead>
+          <tbody>
+            <tr><td><code>Q8_0 M=1 2560²</code></td><td class="num-cell">479.3 µs</td><td class="num-cell hi">158.3 µs (44.2 GB/s)</td><td class="num-cell hi">3.0×</td></tr>
+            <tr><td><code>W4A16 M=1 2560²</code></td><td class="num-cell">549.1 µs</td><td class="num-cell hi">93.2 µs (39.9 GB/s)</td><td class="num-cell hi">5.9×</td></tr>
+            <tr><td><code>Q8_0 M=4 9728×2560</code></td><td class="num-cell">9,683 µs</td><td class="num-cell hi">756.5 µs (263 GOPS)</td><td class="num-cell hi">12.8×</td></tr>
+            <tr><td><code>W4A16 M=4 9728×2560</code></td><td class="num-cell">7,623 µs</td><td class="num-cell hi">593.8 µs (336 GOPS)</td><td class="num-cell hi">12.8×</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h3>2. QCS8550 访存传输方式实机消融（<code>Q8_0 M=1 2560²</code>）</h3>
+        <table>
+          <thead><tr><th>传输模式</th><th>实测延迟</th><th>有效 DDR 带宽</th><th>结论</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Mode 0：UDMA 80KB L2-bypass</strong></td><td class="num-cell hi">160.60 µs</td><td class="num-cell hi">43.55 GB/s</td><td><span class="pill g">最优 (1.00×)</span></td></tr>
+            <tr><td>Mode 3：UDMA 16KB 分片 L2-bypass</td><td class="num-cell">160.87 µs</td><td class="num-cell">43.48 GB/s</td><td>与 Mode 0 持平</td></tr>
+            <tr><td>Mode 1：UDMA 80KB L2-cached</td><td class="num-cell">257.10 µs</td><td class="num-cell">27.20 GB/s</td><td>污染 L2，慢 1.60×</td></tr>
+            <tr><td>Mode 2：<code>l2fetch</code> + HVX 直读</td><td class="num-cell">404.73 µs</td><td class="num-cell">17.28 GB/s</td><td><span class="pill r">慢 2.52×</span></td></tr>
+          </tbody>
+        </table>
+        <p style="margin-top:6px;"><strong>黄金法则</strong>：大模型流式权重/特征图必用 <strong>L2-bypass UDMA + 双缓冲 VTCM</strong> + 非临时写 <code>vmem:nt</code>；小体积高频标量共享数据必放 <strong>L1D/L2 Cache</strong>。</p>
+      </div>
+      <div class="card">
+        <h3 class="green">3. UDMA 乱序陷阱与跨算子 VTCM Handoff</h3>
+        <ul>
+          <li><strong>UDMA 乱序完成陷阱</strong>：当连续发射 <code>80 KB (W_q)</code> 与 <code>5 KB (W_s)</code> 两个 <code>order=0</code> 描述符时，5 KB 会先完成；仅等待后者会读到未传完的权重并冲垮 32 槽描述环！必须双等待 <code>w_done &amp; s_done</code>。</li>
+          <li><strong>跨算子 VTCM 驻留</strong>：<code>HexagonBundleVtcmHandoffPass</code> 为 <code>lifetime=loop_carried</code> 缓冲区分配线程私有静态槽，<code>RMSNorm→Residual</code> 消除中间 1.3 MB DDR 往返，带宽冲至 <strong>53.84 GB/s</strong>。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- SLIDE 10: OPTIMIZATION METHODOLOGY 3 (HMX, FLASHATTN, QUANT ISA) -->
+<!-- ===================================================================== -->
+<section class="slide" data-title="九、优化思路（三）：5T 异构流水与纯 ISA 原语">
+  <div class="s-hdr">
+    <h2>九、优化思路（三）：5 线程 <code>HVX ∥ HMX</code> 异构流水与纯 ISA 绝技</h2>
+    <span class="s-tag">Optimization · HMX &amp; Quant</span>
+  </div>
+  <div class="svg-box" style="margin-bottom:14px;">
+    <svg viewBox="0 0 1120 198" xmlns="http://www.w3.org/2000/svg">
+      <text x="16" y="22" fill="#7dd3fc" font-size="13" font-weight="700">FlashAttention Prefill 5 线程真异步重叠时序（单调代际环，零锁零死锁，0 中间 S/P DDR 流量）</text>
+      <!-- Labels -->
+      <text x="16" y="64" fill="#fbbf24" font-size="12" font-weight="700">5th HMX 线程</text>
+      <text x="16" y="122" fill="#34d399" font-size="12" font-weight="700">4× HVX 线程</text>
+      <text x="16" y="172" fill="#9ab0dc" font-size="11.5">VTCM 2-Slot 环</text>
+
+      <!-- HMX boxes -->
+      <rect x="130" y="42" width="130" height="34" rx="6" fill="#451a03" stroke="#fbbf24"/>
+      <text x="195" y="63" text-anchor="middle" fill="#fde68a" font-size="11.5" font-weight="700">QKᵀ(g=1) → S[1]</text>
+
+      <rect x="270" y="42" width="130" height="34" rx="6" fill="#451a03" stroke="#fbbf24"/>
+      <text x="335" y="63" text-anchor="middle" fill="#fde68a" font-size="11.5" font-weight="700">QKᵀ(g=2) → S[0]</text>
+
+      <rect x="408" y="42" width="120" height="34" rx="6" fill="#3b0764" stroke="#c084fc"/>
+      <text x="468" y="63" text-anchor="middle" fill="#e9d5ff" font-size="11.5" font-weight="700">PV(g=1) → O[1]</text>
+
+      <rect x="536" y="42" width="130" height="34" rx="6" fill="#451a03" stroke="#fbbf24"/>
+      <text x="601" y="63" text-anchor="middle" fill="#fde68a" font-size="11.5" font-weight="700">QKᵀ(g=3) → S[1]</text>
+
+      <rect x="674" y="42" width="120" height="34" rx="6" fill="#3b0764" stroke="#c084fc"/>
+      <text x="734" y="63" text-anchor="middle" fill="#e9d5ff" font-size="11.5" font-weight="700">PV(g=2) → O[0]</text>
+
+      <rect x="802" y="42" width="130" height="34" rx="6" fill="#451a03" stroke="#fbbf24"/>
+      <text x="867" y="63" text-anchor="middle" fill="#fde68a" font-size="11.5" font-weight="700">QKᵀ(g=4) → S[0]</text>
+
+      <rect x="940" y="42" width="120" height="34" rx="6" fill="#3b0764" stroke="#c084fc"/>
+      <text x="1000" y="63" text-anchor="middle" fill="#e9d5ff" font-size="11.5" font-weight="700">PV(g=3) → O[1]</text>
+
+      <!-- HVX boxes -->
+      <rect x="130" y="100" width="130" height="34" rx="6" fill="#1e293b" stroke="#64748b"/>
+      <text x="195" y="121" text-anchor="middle" fill="#cbd5e1" font-size="11">Pack Q,Kᵀ,V[h0]</text>
+
+      <rect x="270" y="100" width="130" height="34" rx="6" fill="#064e3b" stroke="#34d399"/>
+      <text x="335" y="121" text-anchor="middle" fill="#6ee7b7" font-size="11.5" font-weight="700">Softmax(1) → P[1]</text>
+
+      <rect x="408" y="100" width="150" height="34" rx="6" fill="#064e3b" stroke="#34d399"/>
+      <text x="483" y="121" text-anchor="middle" fill="#6ee7b7" font-size="11.5" font-weight="700">Softmax(2) → P[0]</text>
+
+      <rect x="566" y="100" width="100" height="34" rx="6" fill="#0c4a6e" stroke="#38bdf8"/>
+      <text x="616" y="121" text-anchor="middle" fill="#7dd3fc" font-size="11.5" font-weight="700">O_acc(1)</text>
+
+      <rect x="674" y="100" width="150" height="34" rx="6" fill="#064e3b" stroke="#34d399"/>
+      <text x="749" y="121" text-anchor="middle" fill="#6ee7b7" font-size="11.5" font-weight="700">Softmax(3) → P[1]</text>
+
+      <rect x="832" y="100" width="100" height="34" rx="6" fill="#0c4a6e" stroke="#38bdf8"/>
+      <text x="882" y="121" text-anchor="middle" fill="#7dd3fc" font-size="11.5" font-weight="700">O_acc(2)</text>
+
+      <rect x="940" y="100" width="150" height="34" rx="6" fill="#064e3b" stroke="#34d399"/>
+      <text x="1015" y="121" text-anchor="middle" fill="#6ee7b7" font-size="11.5" font-weight="700">Softmax(4) + O(3)</text>
+
+      <!-- Ring note -->
+      <rect x="130" y="150" width="960" height="32" rx="6" fill="#131c36" stroke="#2a3b6e"/>
+      <text x="610" y="170" text-anchor="middle" fill="#cbd5e1" font-size="11.5">
+        双槽乒乓：S_ring[0/1] · P_ring[0/1] · O_ring[0/1] · Head_QKV[0/1] — 仅 6 个原子单调计数器，支持任意 H 与任意 S（永不溢出、永不死锁）
+      </text>
+    </svg>
+  </div>
+  <div class="grid-3">
+    <div class="card">
+      <h3>1. 纯 HVX 零开销转置与零 <code>vcvt</code> 打包</h3>
+      <ul>
+        <li><strong><code>K → Kᵀ</code> 5 级蝶形转置</strong>：行主序 <code>K</code> 中 <code>(K[s,2p], K[s,2p+1])</code> 天然是相邻 32-bit 字！5 级 <code>vshuff(-4/-8/-16/-32/-64)</code> 直接吐出 2 个 HMX <code>Kᵀ</code> Tile（40 指令/Tile）。</li>
+        <li><strong>零 <code>vcvt</code> <code>P → HMX</code></strong>：对 <code>[0,1]</code> 概率用整型移位转 FP16 后，直接 <code>vor(he, vasl(ho,16))</code> 拼出 HMX 交错布局（<strong>0 `vcvt`、0 `vshuff`、0.00 误差</strong>）。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="amber">2. HMX GEMM 异步 + Ping-Pong B-Block</h3>
+      <ul>
+        <li><strong>单 N-block（≤7MB）</strong>：2-strip A-ring + 2-strip C-ring，5th HMX 计算与 4T HVX 打包+融合 Epilogue 完全重叠，<code>1024³ MatMul+SiLU</code> 提速 <strong>+53.9%</strong>（<code>3.165 TFLOPS</code>）。</li>
+        <li><strong>多 N-block（如 Qwen3 <code>1024×2560²</code>）</strong>：A 全常驻 VTCM + 双缓冲 <code>B_vtcm[0/1]</code>，HVX 按 <code>1/mtiles</code> 切片后台预打包下一块 B，实现 <strong>6.225 TFLOPS</strong> 全在线峰值！</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="green">3. W4A16 零减法解包 + 1 指令双组缩放</h3>
+      <ul>
+        <li><strong><code>Q6_Vw_vrmpyacc_VwVubRb</code> 妙用</strong>：4-bit 权重存无符号 <code>u4 = q+8 ∈ [0..15]</code>，3 条 HVX 指令解出 256 个权重直喂 <code>vrmpy(u8, s8_scalar)</code>，group-32 偏移 <code>8·Σx_q</code> 每 32 元素只减 1 次！</li>
+        <li><strong>1 指令双组 FP16 Scale 解包</strong>：将相邻两组 <code>(2gp, 2gp+1)</code> 的 32 个 FP16 缩放系数交错拼成 128B，<code>Q6_Wqf32_vmpy_VhfVhf</code> 单指令同时解出两组 FP32 缩放！</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- SLIDE 11: CODE ORGANIZATION -->
+<!-- ===================================================================== -->
+<section class="slide" data-title="十、代码组织结构与模块职责">
+  <div class="s-hdr">
+    <h2>十、工程代码组织结构（6,910 行清晰分层，零污染历史仓）</h2>
+    <span class="s-tag">Codebase Structure</span>
+  </div>
+  <div class="grid-1-2">
+    <div class="card">
+      <h3>目录树（<code><workspace>/</code>）</h3>
+<pre><code>flagtree-hexagon-commonir/
+├── <span class="ty">flir/</span>                          <span class="cm"># FLIR PR#80 + 芯片中性扩展</span>
+│   ├── include/mlir-ext/Dialect/CommonIR/
+│   │   ├── IR/CommonIRAttrDefs.td <span class="cm"># +SRAM/Matrix/DMA_IN/OUT</span>
+│   │   ├── IR/CommonIRDialect.h   <span class="cm"># +isOnChipScratchpad 等</span>
+│   │   └── Transforms/Passes.td   <span class="cm"># +keep-for-c-emit 选项</span>
+│   └── lib/Dialect/CommonIR/Transforms/LowerStructs.cpp
+│
+├── <span class="ty">FlagTree/</span>                      <span class="cm"># FlagTree + PR#1421</span>
+│   ├── cmake/FlagTreeOptions.cmake<span class="cm"># 注册 hexagon 后端</span>
+│   └── <span class="fn">third_party/hexagon/</span>       <span class="cm"># ★ 官方 C++ MLIR 后端</span>
+│       ├── include/hexagon/
+│       │   ├── TargetSpec.h       <span class="cm"># 89L  4代芯片参数表</span>
+│       │   ├── Passes.td / .h     <span class="cm"># 97L  3 Pass 声明</span>
+│       ├── lib/
+│       │   ├── TritonToHexagonCommonIRPass.cpp  <span class="cm"># 453L</span>
+│       │   ├── HexagonBundleVtcmHandoffPass.cpp <span class="cm"># 157L</span>
+│       │   └── CommonIRToHexagonCPass.cpp       <span class="cm"># 3438L</span>
+│       ├── tools/flagtree-hexagon-opt.cpp       <span class="cm"># CLI 入口</span>
+│       ├── runtime/
+│       │   ├── hexagon_rt_abi.h         <span class="cm"># 118L 纯 C ABI</span>
+│       │   ├── hexagon_isa_ops.h        <span class="cm"># 671L 纯 ISA 原语</span>
+│       │   ├── flagtree_hexagon_rt.cpp  <span class="cm"># 554L Layer-1 运行时</span>
+│       │   └── build_rt.sh              <span class="cm"># Layer-1 编译脚本</span>
+│       ├── backend/
+│       │   ├── compiler.py              <span class="cm"># 170L 驱动+二进制审计</span>
+│       │   ├── triton_jit.py            <span class="cm"># 285L Python @triton.jit</span>
+│       │   ├── bench_qcs8550_phase2.py  <span class="cm"># 451L Phase2 实机套件</span>
+│       │   └── bench_qcs8550_phase3.py  <span class="cm"># 358L Phase3 实机套件</span>
+│       └── test/                        <span class="cm"># 14 个 MLIR FileCheck lit</span>
+└── <span class="ty">build/</span>                         <span class="cm"># flagtree-hexagon-opt + .so</span></code></pre>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h3 class="purple"><code>CommonIRToHexagonCPass.cpp</code> 内部模块划分（3,438 行）</h3>
+        <table>
+          <thead><tr><th>内部组件</th><th>核心职责</th><th>复用关系</th></tr></thead>
+          <tbody>
+            <tr><td><strong>1. <code>StructRegistry</code></strong></td><td>收集 <code>!tile.struct/!tile.array</code>，发射对齐结构体 + <code>static_assert</code></td><td>被 <code>elem_1d</code> / <code>row_parallel</code> 共享</td></tr>
+            <tr><td><strong>2. <code>HvxSsaEmitter</code></strong></td><td>纯生成 SSA→HVX(U=1/4) + 冷标量尾；维护 <code>SF/QF32</code> 状态机与 <code>lazyVecLoad</code></td><td><strong>被全部 5 大拓扑共享</strong>（含 MatMul / Quant Epilogue！）</td></tr>
+            <tr><td><strong>3. <code>analyzeStage</code></strong></td><td>解析 PR#1421 GEP、VTCM Handoff、<code>cubeCount</code>、<code>quantMode</code> 与输入/输出</td><td>统一前端分析入口</td></tr>
+            <tr><td><strong>4. <code>emitElem1DKernel</code></strong></td><td>4T 双缓冲 UDMA + U=4/U=1 + 冷尾标量</td><td>Topology A</td></tr>
+            <tr><td><strong>5. <code>emitRowParallelKernel</code></strong></td><td>多 Pass 归约 + 切片 DCE + <code>exp</code> VTCM 缓存 + 多算子 Bundle 驻留</td><td>Topology B</td></tr>
+            <tr><td><strong>6. <code>emitCubeGemmKernel</code></strong></td><td>5T 异步 HMX + Ping-Pong B + U=4 融合 SSA Epilogue</td><td>Topology C</td></tr>
+            <tr><td><strong>7. <code>emitFlashAttnPrefillKernel</code></strong></td><td>2-Head Q/Kᵀ/V 打包 + 单调代际环 <code>QKᵀ/Softmax/PV/O_acc</code></td><td>Topology D</td></tr>
+            <tr><td><strong>8. <code>emitQuantMatmulKernel</code></strong></td><td>L1D 激活量化 + 4T L2-bypass UDMA 权重流 + <code>vrmpy</code> + U=1/4 SSA Epilogue</td><td>Topology E (`Q8_0` / `W4A16`)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3 class="green">核心边界守护（为什么代码极易维护与扩展）</h3>
+        <ul>
+          <li><strong>增量编译仅 3 秒</strong>：独立目标 <code>ninja flagtree-hexagon-opt</code>，无需重编整个 LLVM/Triton。</li>
+          <li><strong>新增融合算子 0 代码改动</strong>：新增任意激活/逐元素组合直接由 <code>HvxSsaEmitter</code> 自动支持。</li>
+          <li><strong>独立工作区隔离</strong>：完全独立于 <code>flagmega8550</code> / <code>hexagon8550</code> / <code>commonir-cpu</code>，零污染。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- SLIDE 12: BUILD, TEST & AUDIT PIPELINE -->
+<!-- ===================================================================== -->
+<section class="slide" data-title="十一、编译构建、单测与二进制审计门禁">
+  <div class="s-hdr">
+    <h2>十一、端到端编译、FileCheck 单测与自动化二进制审计门禁</h2>
+    <span class="s-tag">Engineering Quality</span>
+  </div>
+  <div class="grid-2">
+    <div class="col">
+      <div class="card">
+        <h3>1. 端到端编译流水线（<code>backend/compiler.py</code>）</h3>
+<pre><code><span class="cm"># Step 1: 官方 C++ MLIR 4-Pass Lowering</span>
+flagtree-hexagon-opt &lt;kernel.mlir&gt; \
+  --tile-lower-structs=<span class="str">"keep-for-c-emit=true"</span> \
+  --triton-to-hexagon-commonir=<span class="str">"target=v73-noieee"</span> \
+  --hexagon-bundle-vtcm-handoff=<span class="str">"target=v73-noieee"</span> \
+  --commonir-to-hexagon-c=<span class="str">"target=v73-noieee async-hmx=true output-file=out.cpp"</span>
+
+<span class="cm"># Step 2: 零 QuRT / 零 HAP 头文件隔离交叉编译</span>
+hexagon-clang++ -O3 -std=c++17 -fPIC -shared \
+  -mv73 -mhvx -mhvx-length=128B -mhmx \
+  -I third_party/hexagon/runtime \  <span class="cm"># 仅 abi + isa_ops!</span>
+  out.cpp -o libfthx_kernel.so
+
+<span class="cm"># Step 3: 自动化硬核二进制审计门禁 (Fail-Fast)</span>
+<span class="cm">#  [Gate A] hexagon-llvm-objdump: 0 禁用 IEEE HVX / vcvt</span>
+<span class="cm">#  [Gate B] hexagon-nm -u: 0 qurt_* / HAP_* / malloc / hexkl</span></code></pre>
+      </div>
+      <div class="card">
+        <h3 class="amber">关键工程避坑记录（已固化进构建）</h3>
+        <ul>
+          <li><strong>LLVM 22 ABI 匹配</strong>：预编译 LLVM 开启了 <code>LLVM_ENABLE_ASSERTIONS=ON</code>，CMake 必须使用 <code>TritonRelBuildWithAsserts</code>（禁止 <code>-DNDEBUG</code>），否则 <code>DenseMap</code> 布局错位导致堆破坏。</li>
+          <li><strong>QCS8550 FastRPC 16B 描述符</strong>：每槽 16B 为 <code>[0..3]=fd, [4..7]=pad, [8..15]=uint64_t offset</code>；<code>ADSP_LIBRARY_PATH</code> 用分号 <code>;</code> 分隔；全量测试放入单次持久化 <code>HexagonSession</code>（避免 DSP 频繁冷启）。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h3 class="green">2. 14/14 MLIR FileCheck Lit 测试矩阵（全部 PASS）</h3>
+        <table>
+          <thead><tr><th>类别</th><th>FileCheck 测试文件</th><th>验证重点</th></tr></thead>
+          <tbody>
+            <tr><td>Elementwise</td><td><code>test_triton_swiglu_auto_subtile</code><br><code>test_gelu_tanh</code> / <code>test_blind_polycom</code></td><td>自动子分块、<code>v_tanh/v_exp/v_rcp</code>、任意盲测 SSA、冷尾隔离</td></tr>
+            <tr><td>Row-Parallel &amp; Bundle</td><td><code>test_softmax_row_parallel</code><br><code>test_layernorm_row_parallel</code><br><code>test_bundle_rmsnorm_residual_vtcm</code></td><td>多 Pass 归约、VTCM <code>exp</code> 缓存、PR#1421 结构体与 VTCM Handoff</td></tr>
+            <tr><td>HMX GEMM</td><td><code>test_gemm_hmx_pure_bias</code><br><code>test_gemm_hmx_fused_silu</code><br><code>test_gemm_hmx_fused_gelu</code></td><td>5th HMX 异步、Ping-Pong B、编译器纯生成任意融合 Epilogue</td></tr>
+            <tr><td>FlashAttn</td><td><code>test_flash_attn_prefill</code></td><td>双 <code>tt.dot</code> 自动识别、<code>Kᵀ</code> 转置、0-<code>vcvt</code> <code>P→HMX</code>、无锁异步环</td></tr>
+            <tr><td>Quantized</td><td><code>test_quant_q8_0_bias</code> / <code>_silu</code><br><code>test_quant_w4a16_bias</code> / <code>_silu</code></td><td><code>vrmpy_VbVb</code> / <code>vrmpy_VubRb</code>、L1D 激活、融合 SSA Epilogue</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3 class="cyan">3. 二进制审计全绿战绩</h3>
+        <p><strong>16/16</strong> QCS8550 Layer-2 算子 <code>.so</code> + <strong>8/8</strong> 四代交叉编译产物全部通过严格门禁：<strong>0 禁用 IEEE HVX/vcvt、0 <code>qurt_*</code>、0 <code>HAP_*</code>、0 <code>malloc</code>、0 <code>hexkl</code></strong>。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- SLIDE 13: FULL QCS8550 BENCHMARK SCORECARD -->
+<!-- ===================================================================== -->
+<section class="slide" data-title="十二、Phase 1–3 QCS8550 全量实机成绩单">
+  <div class="s-hdr">
+    <h2>十二、Phase 1–3 全量 QCS8550 真机成绩单（全 5 大拓扑）</h2>
+    <span class="s-tag">Live Silicon Results</span>
+  </div>
+  <div class="card" style="flex:1;">
+    <table>
+      <thead>
+        <tr>
+          <th>拓扑</th>
+          <th>算子与测试规模</th>
+          <th>实机延迟</th>
+          <th>实机性能（带宽 / 算力）</th>
+          <th>精度 (`max_err`)</th>
+          <th>架构与优化亮点</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="pill c">elem_1d</span></td>
+          <td>@triton.jit SwiGLU+Bias+Res (524,288)</td>
+          <td class="num-cell">247.68 µs</td>
+          <td class="num-cell hi">42.34 GB/s (229× scalar)</td>
+          <td class="num-cell">2.86e-6</td>
+          <td>16384→4096 自动子分块 + 3步残差牛顿（精度↑33.5×）</td>
+        </tr>
+        <tr>
+          <td><span class="pill c">elem_1d</span></td>
+          <td>盲测 PolyCom (N=500,003 素数)</td>
+          <td class="num-cell">162.28 µs</td>
+          <td class="num-cell hi">36.97 GB/s</td>
+          <td class="num-cell">8.34e-7</td>
+          <td>0 行编译器修改；冷尾 11 元素 `err=4.77e-7`</td>
+        </tr>
+        <tr>
+          <td><span class="pill g">row_parallel</span></td>
+          <td>@triton.jit LayerNorm (128×2560)</td>
+          <td class="num-cell">62.10 µs</td>
+          <td class="num-cell hi">42.54 GB/s</td>
+          <td class="num-cell">1.19e-6</td>
+          <td>自动广播权重驻留 + 后向切片 DCE</td>
+        </tr>
+        <tr>
+          <td><span class="pill g">row_bundle</span></td>
+          <td><strong>Bundled RMSNorm → Residual (128×2560)</strong></td>
+          <td class="num-cell hi">73.22 µs</td>
+          <td class="num-cell hi">53.84 GB/s</td>
+          <td class="num-cell">9.54e-7</td>
+          <td>PR#1421 <code>x_view.base</code> 重定位 + 跨算子 VTCM 零 DDR 往返</td>
+        </tr>
+        <tr>
+          <td><span class="pill a">cube_gemm</span></td>
+          <td><strong>Pure-ISA HMX MatMul+Bias (1024³)</strong></td>
+          <td class="num-cell hi">297.1 µs</td>
+          <td class="num-cell hi">7.228 TFLOPS</td>
+          <td class="num-cell">~1e-3 (FP16)</td>
+          <td>0 hexkl；5th 异步 HMX；512³ 达 6.484 TFLOPS</td>
+        </tr>
+        <tr>
+          <td><span class="pill a">cube_gemm</span></td>
+          <td>HMX MatMul+Bias / SiLU / GELU (1024×2560²)</td>
+          <td class="num-cell">2.16 / 3.38 / 3.85 ms</td>
+          <td class="num-cell hi-a">6.23 / 3.98 / 3.49 TFLOPS</td>
+          <td class="num-cell">~1e-3 (FP16)</td>
+          <td>全在线 A+B Ping-Pong 打包 + 零微核任意融合 Epilogue</td>
+        </tr>
+        <tr>
+          <td><span class="pill r">flash_attn</span></td>
+          <td><strong>FlashAttention Prefill (H=8, S=1024, D=128)</strong></td>
+          <td class="num-cell hi">2.185 ms (Causal)<br>3.353 ms (Full)</td>
+          <td class="num-cell hi">1.966 TFLOPS (full-eq)<br>1.281 TFLOPS (Full)</td>
+          <td class="num-cell">3.95e-4<br>2.46e-5</td>
+          <td>0 中间 S/P DDR + 5级 <code>vshuff</code> Kᵀ + 0-<code>vcvt</code> P→HMX + deg-3 <code>exp2</code></td>
+        </tr>
+        <tr>
+          <td><span class="pill g">quant_q8_0</span></td>
+          <td><strong>Q8_0+Bias+SiLU (Qwen3 9728×2560, M=1 / 4)</strong></td>
+          <td class="num-cell hi">537.1 µs / 756.5 µs</td>
+          <td class="num-cell hi">49.43 GB/s / 263.4 GOPS</td>
+          <td class="num-cell">2.62e-6</td>
+          <td>L1D 激活 + 4T L2-bypass UDMA + 0 µs 融合 SiLU 开销</td>
+        </tr>
+        <tr>
+          <td><span class="pill g">quant_w4a16</span></td>
+          <td><strong>W4A16+Bias+SiLU (Qwen3 2560² / 9728×2560)</strong></td>
+          <td class="num-cell hi">93.2 µs / 301.1 µs</td>
+          <td class="num-cell hi">46.82 GB/s (M=1)<br>335.5 GOPS (M=4)</td>
+          <td class="num-cell">2.62e-6</td>
+          <td>3 指令无符号 4b 解包 + <code>vrmpy_VubRb</code>；比 Q8_0 快 <strong>1.81×</strong></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- SLIDE 14: SUMMARY & PHASE 4 ROADMAP -->
+<!-- ===================================================================== -->
+<section class="slide" data-title="十三、总结与下一阶段演进路线">
+  <div class="s-hdr">
+    <h2>十三、架构价值总结与 Phase 4 演进路线</h2>
+    <span class="s-tag">Summary &amp; Next</span>
+  </div>
+  <div class="grid-2">
+    <div class="col">
+      <div class="card">
+        <h3 class="green">已验证的核心架构护城河</h3>
+        <ul>
+          <li><strong>真正的纯生成通用编译</strong>：从标准 Python <code>@triton.jit</code> 或显式 CommonIR 出发，经过官方 C++ MLIR 4-Pass 管线直出 C++17，任意融合算子零微核自动编译。</li>
+          <li><strong>彻底解耦的双层架构</strong>：Layer-1（18.9 KB）独占 QuRT/HAP/线程池/HMX 异步线程；Layer-2 算子 100% 纯 ISA，零 OS 依赖、零禁用指令，可无缝落地 FastRPC 与 QNN HTP。</li>
+          <li><strong>逼近硬件物理极限的实机性能</strong>：QCS8550 实机跑出 <strong>7.228 TFLOPS</strong> HMX、<strong>53.84 GB/s</strong> VTCM Handoff、<strong>49.43 GB/s</strong> Q8_0 Decode、<strong>93 µs / 335.5 GOPS</strong> W4A16、<strong>2.185 ms</strong> FlashAttention Prefill。</li>
+          <li><strong>面向未来芯片的代际扩展性</strong>：已验证 <code>v73-noieee / v73-ieee / v79 / v81</code> 四代无缝切换。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h3 class="cyan">Phase 4 推荐演进方向</h3>
+        <ul>
+          <li><strong>1. Qwen3-4B 单层端到端 Prefill + Decode 串联</strong>：将 <code>RMSNorm → QKV(W4A16/HMX) → RoPE+KV-Cache → FlashAttn → O_proj+Res → RMSNorm → Gate/Up(SiLU)+Down</code> 全部用本后端生成的 Layer-2 `.so` 在单次 <code>HexagonSession</code> 中串通跑出端到端 tok/s！</li>
+          <li><strong>2. W4A16 / Q8_0 大 Batch Prefill 混合 HMX 路径（<code>M ≥ 32</code>）</strong>：4T HVX 在线将 W4A16 解量化直接打包为 HMX FP16 Tile + 第 5 线程异步 HMX 计算，将 Prefill 算力从 335 GOPS 推向 <strong>5+ TFLOPS</strong>。</li>
+          <li><strong>3. FlashAttention Decode（GQA + KV-Cache）</strong>：针对 <code>M=1, GQA=4:1/8:1</code> 实现 VTCM 流式 KV-Cache Attention，补齐 LLM Decode 最后一块拼图。</li>
+          <li><strong>4. 上游合入与多代真机验证</strong>：清理 PR 补丁提交至 FlagTree + FLIR 上游，并在 QCS9075 (<code>v73-ieee</code>) / v79 / v81 真机跑通实测。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<!-- Progress bar & Navigation -->
+<div class="prog" id="prog"></div>
+<div class="nav">
+  <div>FlagTree CommonIR → Hexagon C++17 Backend · Architecture &amp; Design Deck</div>
+  <div class="nav-btns">
+    <button onclick="prev()">← 上一页</button>
+    <span id="counter" style="min-width:58px;text-align:center;color:#fff;font-weight:700;">1 / 13</span>
+    <button onclick="next()">下一页 →</button>
+    <button onclick="toggleDrawer()">目录 (G)</button>
+    <button onclick="toggleFS()">全屏 (F)</button>
+    <button onclick="window.print()">导出 PDF</button>
+  </div>
+</div>
+
+<!-- Overview Drawer -->
+<div class="drawer" id="drawer" onclick="if(event.target===this)toggleDrawer()">
+  <h3>幻灯片目录（点击跳转，按 G 或 Esc 关闭）</h3>
+  <div class="drawer-grid" id="drawerGrid"></div>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  let cur = 0;
+  const counter = document.getElementById('counter');
+  const prog = document.getElementById('prog');
+  const drawer = document.getElementById('drawer');
+  const drawerGrid = document.getElementById('drawerGrid');
+
+  function buildDrawer() {
+    drawerGrid.innerHTML = '';
+    slides.forEach((s, i) => {
+      const div = document.createElement('div');
+      div.className = 'd-item' + (i === cur ? ' cur' : '');
+      div.innerHTML = `<div class="dn">SLIDE ${String(i + 1).padStart(2, '0')}</div><div class="dt">${s.dataset.title || ''}</div>`;
+      div.onclick = () => { go(i); toggleDrawer(); };
+      drawerGrid.appendChild(div);
+    });
+  }
+
+  function go(idx) {
+    cur = Math.max(0, Math.min(slides.length - 1, idx));
+    slides.forEach((s, i) => s.classList.toggle('active', i === cur));
+    counter.textContent = `${cur + 1} / ${slides.length}`;
+    prog.style.width = `${((cur + 1) / slides.length) * 100}%`;
+    buildDrawer();
+  }
+  function next() { go(cur + 1); }
+  function prev() { go(cur - 1); }
+  function toggleDrawer() { drawer.classList.toggle('open'); }
+  function toggleFS() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else document.exitFullscreen().catch(() => {});
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(slides.length - 1);
+    else if (e.key === 'g' || e.key === 'G') toggleDrawer();
+    else if (e.key === 'Escape' && drawer.classList.contains('open')) toggleDrawer();
+    else if (e.key === 'f' || e.key === 'F') toggleFS();
+  });
+
+  go(0);
+</script>
+</body>
+</html>

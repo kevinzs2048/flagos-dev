@@ -1,0 +1,221 @@
+{
+  "schema": "flagtree.hexagon.flagmega_asset_bundle.v1",
+  "generated_at_utc": "2026-12-03T23:24:01Z",
+  "backend": "hexagon_commonir",
+  "target": "v73-noieee",
+  "target_spec": {
+    "march": "v73",
+    "ieee": false,
+    "threads": 4
+  },
+  "async_hmx": true,
+  "layer1_runtime_so": "libflagtree_hexagon_rt.so",
+  "flagmega_integration": {
+    "transport": "FlagMega HexagonSession (FastRPC dmabuf)",
+    "dispatch_header_magic": "0x46544858",
+    "layer2_symbol": "flagtree_kernel_launch",
+    "invariants": [
+      "0 QuRT symbols in Layer-2 .so",
+      "0 HAP symbols in Layer-2 .so",
+      "0 malloc/free in Layer-2 .so",
+      "0 forbidden IEEE HVX / vcvt on v73-noieee",
+      "0 op-level microkernels (100% pure-generative SSA + ISA primitives)"
+    ]
+  },
+  "kernels": [
+    {
+      "name": "rmsnorm",
+      "so_filename": "kernels/libfthx_rmsnorm.so",
+      "cpp_filename": "generated_cpp/rmsnorm.cpp",
+      "so_bytes": 6336,
+      "sha256": "0a24137b919c1ddcce05dc19776b79a40995f1a0e3e60e7a019fdd8dbbb749be",
+      "target": "v73-noieee",
+      "entry_symbol": "flagtree_kernel_launch",
+      "dispatch_magic": "0x46544858",
+      "forbidden_ieee_insns": 0,
+      "forbidden_symbols": [],
+      "undef_symbols": [],
+      "audit_passed": true,
+      "abi_notes": "bufs=[X, W, Y, RowDesc]"
+    },
+    {
+      "name": "vec_add",
+      "so_filename": "kernels/libfthx_vec_add.so",
+      "cpp_filename": "generated_cpp/vec_add.cpp",
+      "so_bytes": 6368,
+      "sha256": "fbdbd1dfe7ee2a5a620e81597cb18e1891f2f84dbb1127fe9f61456f096a298e",
+      "target": "v73-noieee",
+      "entry_symbol": "flagtree_kernel_launch",
+      "dispatch_magic": "0x46544858",
+      "forbidden_ieee_insns": 0,
+      "forbidden_symbols": [],
+      "undef_symbols": [],
+      "audit_passed": true,
+      "abi_notes": "bufs=[A, B, Y, ElemDesc]"
+    },
+    {
+      "name": "vec_mul",
+      "so_filename": "kernels/libfthx_vec_mul.so",
+      "cpp_filename": "generated_cpp/vec_mul.cpp",
+      "so_bytes": 6368,
+      "sha256": "e22a99ced9412ecc58876e612476bc939e1e4f4ef03ba295a20ad4cf0ac1ad41",
+      "target": "v73-noieee",
+      "entry_symbol": "flagtree_kernel_launch",
+      "dispatch_magic": "0x46544858",
+      "forbidden_ieee_insns": 0,
+      "forbidden_symbols": [],
+      "undef_symbols": [],
+      "audit_passed": true,
+      "abi_notes": "bufs=[A, B, Y, ElemDesc]"
+    },
+    {
+      "name": "qknorm_rope_kv",
+      "so_filename": "kernels/libfthx_qknorm_rope_kv.so",
+      "cpp_filename": "generated_cpp/qknorm_rope_kv.cpp",
+      "so_bytes": 10432,
+      "sha256": "a5f9406957cadfe779e36fdbb13ec65fbc8081c193cd0f8180592391564a43c6",
+      "target": "v73-noieee",
+      "entry_symbol": "flagtree_kernel_launch",
+      "dispatch_magic": "0x46544858",
+      "forbidden_ieee_insns": 0,
+      "forbidden_symbols": [],
+      "undef_symbols": [],
+      "audit_passed": true,
+      "abi_notes": "bufs=[Qin, Kin, Vin, qw, kw, cos, sin, Qo32, Qo16, Kc, Vc, QkRopeDesc]"
+    },
+    {
+      "name": "gqa_decode_attn",
+      "so_filename": "kernels/libfthx_gqa_decode_attn.so",
+      "cpp_filename": "generated_cpp/gqa_decode_attn.cpp",
+      "so_bytes": 19000,
+      "sha256": "4fcb37d2e06b6cfc1f654465560100c8b2ab192b5323b707001f4d8a6b8996a3",
+      "target": "v73-noieee",
+      "entry_symbol": "flagtree_kernel_launch",
+      "dispatch_magic": "0x46544858",
+      "forbidden_ieee_insns": 0,
+      "forbidden_symbols": [],
+      "undef_symbols": [
+        "memset"
+      ],
+      "audit_passed": true,
+      "abi_notes": "bufs=[Q, Kc, Vc, O, GqaDecodeDesc]"
+    },
+    {
+      "name": "flash_attn_prefill",
+      "so_filename": "kernels/libfthx_flash_attn_prefill.so",
+      "cpp_filename": "generated_cpp/flash_attn_prefill.cpp",
+      "so_bytes": 15304,
+      "sha256": "32ce492b7b292f472c0cd2858f0320f8c7dd2e030293096913529b64cd2cddde",
+      "target": "v73-noieee",
+      "entry_symbol": "flagtree_kernel_launch",
+      "dispatch_magic": "0x46544858",
+      "forbidden_ieee_insns": 0,
+      "forbidden_symbols": [],
+      "undef_symbols": [
+        "memset"
+      ],
+      "audit_passed": true,
+      "abi_notes": "bufs=[Q_f16, K_f16, V_f16, O_f32, FlashAttnDesc]"
+    },
+    {
+      "name": "quant_w4a16_bias",
+      "so_filename": "kernels/libfthx_quant_w4a16_bias.so",
+      "cpp_filename": "generated_cpp/quant_w4a16_bias.cpp",
+      "so_bytes": 28224,
+      "sha256": "890f6c81958fe9666eb47b36faebcaa26a3e968f7854a3599a2757664921567b",
+      "target": "v73-noieee",
+      "entry_symbol": "flagtree_kernel_launch",
+      "dispatch_magic": "0x46544858",
+      "forbidden_ieee_insns": 0,
+      "forbidden_symbols": [],
+      "undef_symbols": [
+        "memset"
+      ],
+      "audit_passed": true,
+      "abi_notes": "bufs=[X, Wq, Ws, bias, Y, QuantGemmDesc] (M=1..16 vrmpy, M>=32 Hybrid-HMX)"
+    },
+    {
+      "name": "quant_w4a16_bias_silu",
+      "so_filename": "kernels/libfthx_quant_w4a16_bias_silu.so",
+      "cpp_filename": "generated_cpp/quant_w4a16_bias_silu.cpp",
+      "so_bytes": 32320,
+      "sha256": "62cbe23d8a563f5fd0f35087cf756a65ad429a6dcf947c5a2d7b51f04ec1afba",
+      "target": "v73-noieee",
+      "entry_symbol": "flagtree_kernel_launch",
+      "dispatch_magic": "0x46544858",
+      "forbidden_ieee_insns": 0,
+      "forbidden_symbols": [],
+      "undef_symbols": [
+        "memset"
+      ],
+      "audit_passed": true,
+      "abi_notes": "bufs=[X, Wq, Ws, bias, Y, QuantGemmDesc] (Fused Bias+SiLU)"
+    },
+    {
+      "name": "quant_w4a16_bias_residual",
+      "so_filename": "kernels/libfthx_quant_w4a16_bias_residual.so",
+      "cpp_filename": "generated_cpp/quant_w4a16_bias_residual.cpp",
+      "so_bytes": 28256,
+      "sha256": "301162bf580c1d386b0ecfecc791b274d972b7c5fe2567584513b90a74cbed25",
+      "target": "v73-noieee",
+      "entry_symbol": "flagtree_kernel_launch",
+      "dispatch_magic": "0x46544858",
+      "forbidden_ieee_insns": 0,
+      "forbidden_symbols": [],
+      "undef_symbols": [
+        "memset"
+      ],
+      "audit_passed": true,
+      "abi_notes": "bufs=[X, Wq, Ws, bias, Res, Y, QuantGemmDesc] (Fused Bias+2D Residual)"
+    },
+    {
+      "name": "quant_q8_0_bias",
+      "so_filename": "kernels/libfthx_quant_q8_0_bias.so",
+      "cpp_filename": "generated_cpp/quant_q8_0_bias.cpp",
+      "so_bytes": 28224,
+      "sha256": "a397f8ba1d39ebd94fe8ecd43cb797c260e10ff26911949184c842c10be61100",
+      "target": "v73-noieee",
+      "entry_symbol": "flagtree_kernel_launch",
+      "dispatch_magic": "0x46544858",
+      "forbidden_ieee_insns": 0,
+      "forbidden_symbols": [],
+      "undef_symbols": [
+        "memset"
+      ],
+      "audit_passed": true,
+      "abi_notes": "bufs=[X, Wq, Ws, bias, Y, QuantGemmDesc] (Q8_0 Decode+Hybrid-HMX)"
+    },
+    {
+      "name": "quant_q8_0_bias_silu",
+      "so_filename": "kernels/libfthx_quant_q8_0_bias_silu.so",
+      "cpp_filename": "generated_cpp/quant_q8_0_bias_silu.cpp",
+      "so_bytes": 32320,
+      "sha256": "217c01c1eb9598a2bbf40d6ed955ed18e06dbfecc30088558f0ff51f0cb05e6f",
+      "target": "v73-noieee",
+      "entry_symbol": "flagtree_kernel_launch",
+      "dispatch_magic": "0x46544858",
+      "forbidden_ieee_insns": 0,
+      "forbidden_symbols": [],
+      "undef_symbols": [
+        "memset"
+      ],
+      "audit_passed": true,
+      "abi_notes": "bufs=[X, Wq, Ws, bias, Y, QuantGemmDesc] (Q8_0 Fused Bias+SiLU)"
+    },
+    {
+      "name": "generic_silu_weighted_sum",
+      "so_filename": "kernels/libfthx_generic_silu_weighted_sum.so",
+      "cpp_filename": "generated_cpp/generic_silu_weighted_sum.cpp",
+      "so_bytes": 6400,
+      "sha256": "d9a3fd9da8205cb3141094533602fcfa83740d94d8e84f04e30a13b689120afe",
+      "target": "v73-noieee",
+      "entry_symbol": "flagtree_kernel_launch",
+      "dispatch_magic": "0x46544858",
+      "forbidden_ieee_insns": 0,
+      "forbidden_symbols": [],
+      "undef_symbols": [],
+      "audit_passed": true,
+      "abi_notes": "bufs=[X[K,C], W[K,C], B[C], Y[C], GenericLoopDesc] (Generic scf.for)"
+    }
+  ]
+}

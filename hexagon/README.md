@@ -15,7 +15,8 @@ hexagon/
 ├── microbench/   # Standalone C++/C HVX/HMX/UDMA kernel & DDR bandwidth microbenchmarks
 ├── tools/        # Artifact builders, Windows MCDM signing/packaging, profiling & GGUF utilities
 ├── win_host/     # Windows ARM64 FastRPC MCDM host shim & DSP runner IDL/wrapper sources
-└── reports/      # Executive HTML slide deck & detailed Hexagon v81 verification report
+├── reports/      # Executive HTML slide deck & detailed Hexagon v81 verification report
+└── commonir/     # FlagTree CommonIR (FLIR tile.*) -> Hexagon C++17 pure-generative backend, patches, lit tests & QCS8550 benchmarks
 ```
 
 ---

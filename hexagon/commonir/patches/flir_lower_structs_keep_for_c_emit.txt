@@ -1,0 +1,21 @@
+# Reference excerpt from flir/lib/Dialect/CommonIR/Transforms/LowerStructs.cpp
+# Shows the minimal `keepForCEmit` (`--tile-lower-structs="keep-for-c-emit=true"`) guard.
+
+--- Lines 289..304 ---
+ 289:       return signalPassFailure();
+ 290: 
+ 291:     // C-emitting backends (e.g., Hexagon CommonIRToHexagonC) can preserve
+ 292:     // !tile.struct / !tile.array and GEP ops to emit native C structs with
+ 293:     // static_assert(sizeof/offsetof) and ABI-aware pointer relocation.
+ 294:     if (keepForCEmit)
+ 295:       return;
+ 296: 
+ 297:     // 1. Lower the address ops to byte arithmetic.
+ 298:     SmallVector<Operation *> geps;
+ 299:     mod.walk([&](Operation *op) {
+ 300:       if (isa<tile::StructGepOp, tile::ArrayGepOp>(op))
+ 301:         geps.push_back(op);
+ 302:     });
+ 303:     for (Operation *op : geps) {
+ 304:       LogicalResult result = success();
+

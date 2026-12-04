@@ -1,0 +1,182 @@
+{
+  "bundle_schema": "flagtree.hexagon.flagmega_asset_bundle.v1",
+  "bundle_kernels": 12,
+  "track1_phase5a_quant": [
+    {
+      "label": "Bias+SiLU (Fast exp2+rcp2)",
+      "M": 512,
+      "N": 9728,
+      "K": 2560,
+      "ms": 5.372,
+      "tflops": 4.747,
+      "max_err": 0.002910614013671875
+    },
+    {
+      "label": "Bias 3-Chunk K-Tile (down)",
+      "M": 512,
+      "N": 2560,
+      "K": 9728,
+      "ms": 5.945,
+      "tflops": 4.289,
+      "max_err": 0.003986954689025879
+    },
+    {
+      "label": "Bias+Residual (o_proj P)",
+      "M": 512,
+      "N": 2560,
+      "K": 4096,
+      "ms": 3.505,
+      "tflops": 3.064,
+      "max_err": 0.0027170181274414062
+    },
+    {
+      "label": "Bias+Residual (down_proj P)",
+      "M": 512,
+      "N": 2560,
+      "K": 9728,
+      "ms": 6.218,
+      "tflops": 4.101,
+      "max_err": 0.004016399383544922
+    },
+    {
+      "label": "Bias+Residual (o_proj D)",
+      "M": 1,
+      "N": 2560,
+      "K": 4096,
+      "us": 150.38,
+      "gbps": 39.29,
+      "max_err": 0.025382161140441895
+    },
+    {
+      "label": "Bias+Residual (down_proj D)",
+      "M": 1,
+      "N": 2560,
+      "K": 9728,
+      "us": 368.73,
+      "gbps": 38.02,
+      "max_err": 0.03520035743713379
+    }
+  ],
+  "track2_generic_scf_loop": [
+    {
+      "K": 8,
+      "cols": 16384,
+      "us": 58.18,
+      "gbps": 20.28,
+      "max_err": 1.811981201171875e-05,
+      "rmse": 2.0906270492559997e-06
+    },
+    {
+      "K": 16,
+      "cols": 16384,
+      "us": 132.53,
+      "gbps": 16.81,
+      "max_err": 2.288818359375e-05,
+      "rmse": 2.971018830066896e-06
+    },
+    {
+      "K": 8,
+      "cols": 65536,
+      "us": 352.15,
+      "gbps": 13.4,
+      "max_err": 1.9073486328125e-05,
+      "rmse": 2.089989038722706e-06
+    }
+  ],
+  "track3_fused_qwen3_decode": {
+    "e2e_cos": 0.9999308586120605,
+    "e2e_rmse": 0.1265256702899933,
+    "contexts": [
+      {
+        "kv_len": 128,
+        "layer_ms": 1.3669,
+        "proj_36l_ms": 49.21,
+        "proj_tok_s": 20.32,
+        "breakdown_us": {
+          "rmsnorm1": 4.05,
+          "qkv_fused": 198.15,
+          "qknorm_rope_kv": 5.25,
+          "gqa_decode_attn": 36.4,
+          "o_proj_res1": 151.95,
+          "rmsnorm2": 3.75,
+          "gate_silu": 301.8,
+          "up_proj": 300.2,
+          "swiglu_mul": 4.75,
+          "down_proj_res2": 360.6
+        }
+      },
+      {
+        "kv_len": 512,
+        "layer_ms": 1.4507,
+        "proj_36l_ms": 52.23,
+        "proj_tok_s": 19.15,
+        "breakdown_us": {
+          "rmsnorm1": 3.95,
+          "qkv_fused": 197.1,
+          "qknorm_rope_kv": 5.25,
+          "gqa_decode_attn": 119.2,
+          "o_proj_res1": 151.6,
+          "rmsnorm2": 3.75,
+          "gate_silu": 301.6,
+          "up_proj": 299.85,
+          "swiglu_mul": 4.6,
+          "down_proj_res2": 363.8
+        }
+      },
+      {
+        "kv_len": 1024,
+        "layer_ms": 1.6009,
+        "proj_36l_ms": 57.63,
+        "proj_tok_s": 17.35,
+        "breakdown_us": {
+          "rmsnorm1": 4.05,
+          "qkv_fused": 199.55,
+          "qknorm_rope_kv": 5.25,
+          "gqa_decode_attn": 230.8,
+          "o_proj_res1": 150.95,
+          "rmsnorm2": 3.75,
+          "gate_silu": 308.75,
+          "up_proj": 315.55,
+          "swiglu_mul": 4.65,
+          "down_proj_res2": 377.6
+        }
+      },
+      {
+        "kv_len": 2048,
+        "layer_ms": 1.8566,
+        "proj_36l_ms": 66.84,
+        "proj_tok_s": 14.96,
+        "breakdown_us": {
+          "rmsnorm1": 3.95,
+          "qkv_fused": 204.65,
+          "qknorm_rope_kv": 5.15,
+          "gqa_decode_attn": 452.3,
+          "o_proj_res1": 158.3,
+          "rmsnorm2": 3.8,
+          "gate_silu": 316.8,
+          "up_proj": 320.2,
+          "swiglu_mul": 4.85,
+          "down_proj_res2": 386.6
+        }
+      }
+    ]
+  },
+  "track4_fused_qwen3_prefill": {
+    "S": 512,
+    "layer_ms": 29.297,
+    "proj_36l_ttft_ms": 1054.68,
+    "proj_prefill_tok_s": 485.5,
+    "breakdown_ms": {
+      "rmsnorm1": 0.24,
+      "qkv_fused": 2.611,
+      "qknorm_rope_kv": 2.626,
+      "flash_attn_causal": 2.937,
+      "o_proj_res1": 3.563,
+      "rmsnorm2": 0.218,
+      "gate_silu": 5.438,
+      "up_proj": 3.953,
+      "swiglu_mul": 1.285,
+      "down_proj_res2": 6.425
+    }
+  }
+}
