@@ -33,9 +33,9 @@ Install the following components on the Windows 11 ARM64 host:
 3. **Windows 10/11 SDK + WDK (`10.0.26100.0`)**:
    - `Inf2Cat.exe`: `C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x86\Inf2Cat.exe`
    - `signtool.exe`: `C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\arm64\signtool.exe`
-4. **Python 3.11 (Native Windows ARM64)** — *verified on Python `3.11.18 [MSC v.1944 64 bit (ARM64)]`*:
-   - **CRITICAL**: The runtime Python interpreter **must be native ARM64** (not x64), because `flagmega_hexagon_host.dll` and `libcdsprpc.dll` are ARM64 binaries. Running under x64 Python fails with `OSError: [WinError 193]`.
-   - *(Optional)* A separate **x64 Python 3.11** venv with `ortools==9.10.4067` is only needed if you want CP-SAT optimal bufferization; all production Hexagon v81 builds use `bufferize_opt_level="fast"` directly on ARM64 Python without `ortools`.
+4. **Python 3.11 (Native Windows ARM64 + Optional x64 for IR Compile)** — *verified on Python `3.11.18 [MSC v.1944 64 bit (ARM64)]`*:
+   - **CRITICAL (Runtime)**: Running on Hexagon v81 **must use native ARM64 Python** (not x64), because `flagmega_hexagon_host.dll` and `libcdsprpc.dll` are ARM64 binaries. Running under x64 Python fails with `OSError: [WinError 193]`.
+   - **Compiling FlagMega IR on Windows ARM64**: FlagMega's EGraph pass imports `ortools` (`ortools==9.10.4067`), which currently only publishes Windows **x64** wheels. On Windows 11 ARM64 (via Prism emulation), maintain a lightweight **x64 Python 3.11 venv** (`C:\Users\<you>\.test-venv-3.11-x64`) with `ortools==9.10.4067` + `torch` + `gguf` + `flagmega` strictly for the `compile` step, and run `bench` / `verify` with the **ARM64 Python 3.11 venv** (`C:\Users\<you>\.test-venv-3.11`).
 5. *(Optional — only for cross-engine `llama.cpp` verification / hybrid bridge)*:
    - **LLVM** (`C:\Program Files\LLVM\bin\clang-cl.exe`), **CMake**, **Ninja**.
 
@@ -172,7 +172,7 @@ Only needed if you want to run cross-engine verification (`verify/verify_cross_e
 | `FLAGMEGA_HEXAGON_ARCH` | `v81` (or `v73`) | Target Hexagon ISA (`v81` enables native HMX & 8 MB VTCM) |
 | `FLAGMEGA_HEXAGON_Q4K_VRMPY` | `0` (**keep 0**) | Strict zero-precision-loss `qf32` Q4_K path (no lossy integer VRMPY) |
 | `FLAGMEGA_HEXAGON_HOST_LIBRARY` | `<WorkDir>\flagmega_hexagon_host.dll` | Path to Windows ARM64 FastRPC host shim |
-| `FLAGMEGA_HEXAGON_DELAYED_MMAP` | `0` (`1.7B`/`4B`), `1` (`35B` 40L) | On-demand `fastrpc_mmap` for 20+ GB models exceeding 32-bit cDSP VA |
+| `FLAGMEGA_HEXAGON_DELAYED_MMAP` | `0` (`1.7B`/`4B`), `1` (`15B`/`35B` multi-part) | On-demand `fastrpc_mmap` for multi-GB models exceeding 32-bit cDSP VA |
 | `ADSP_LIBRARY_PATH` | `<stage_dir>;<SDK_MCDM>\CDSP` | Tells cDSP where to load signed `.so` + `.cat` and Hexagon runtime libs |
 | `PATH` | Prepend `<SDK_MCDM>` | Ensures Windows finds `libcdsprpc.dll` |
 
@@ -186,6 +186,7 @@ Only needed if you want to run cross-engine verification (`verify/verify_cross_e
 |---|---|---|
 | `Qwen3-1.7B-Q4_K_M.gguf` | `1.11 GB` | 28L Dense GQA (`16Q/8KV`, `head_dim=128`) |
 | `Qwen3.5-4B-Q4_K_M.gguf` | `2.74 GB` | 32L Hybrid (24 GDN + 8 FullAttn) |
+| `MiniCPM5-15B-A2.5B-Q4_K_M.gguf` | `9.12 GB` | 28L FullAttn MoE (`1` Dense + `27` MoE `160E` Top-16 + 1 Un-gated Shared, `32Q/2KV`, separate sigmoid attn gate, no QK-norm) |
 | `Qwen3.6-35B-A3B-UD-Q4_K_S.gguf` | `20.89 GB` | 40L Hybrid MoE (30 GDN + 10 FullAttn, 256E Top-8 + Shared) |
 | `MiniCPM-V-4_7-35B-A3B-Q4_K_M.gguf` | `21.16 GB` | 40L Hybrid MoE (30 GDN + 10 FullAttn, 256E Top-8 + Shared) |
 
@@ -197,9 +198,9 @@ Run these gates in order on a freshly set up machine:
 
 1. **FlagMega Unit Tests (CPU, no hardware needed)**:
    ```powershell
-   pytest C:\Users\<you>\FlagMega\tests\test_hexagon_program_library.py `
-          C:\Users\<you>\FlagMega\tests\test_hexagon_serving.py `
-          C:\Users\<you>\FlagMega\tests\test_hexagon_session_pool.py
+   pytest C:\Users\<you>\FlagMega\tests\codegen\cpp\test_hexagon_program_library.py `
+          C:\Users\<you>\FlagMega\tests\runtime\test_hexagon_runtime.py `
+          C:\Users\<you>\FlagMega\tests\serving\test_hexagon_prefill_padding.py
    # Expected: 26 passed
    ```
 2. **All-Operator Golden Suite (18/18 vs PyTorch FP32 on real Hexagon v81)**:

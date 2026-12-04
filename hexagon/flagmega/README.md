@@ -11,9 +11,10 @@ Development scripts, hardware verification suites, end-to-end benchmarks, microb
 
 ```text
 hexagon/flagmega/
-├── README.md            # Overview & quick start
-├── SETUP.md             # Complete from-scratch Windows 11 ARM64 environment setup & build guide
-├── requirements.txt     # Verified Python 3.11 ARM64 runtime dependencies
+├── README.md                 # Overview & quick start
+├── SETUP.md                  # Complete from-scratch Windows 11 ARM64 environment setup & build guide
+├── MINICPM5_15B_REPORT.md    # MiniCPM5-15B-A2.5B (Q4_K_M) adaptation, reproduction, perf & accuracy report
+├── requirements.txt          # Verified Python 3.11 ARM64 runtime dependencies
 ├── verify/              # 18/18 All-Op Golden Suite (vs PyTorch FP32) & cross-engine llama.cpp CPU verification
 ├── bench/               # End-to-end Decode/Prefill/Speculative/MTP benchmarks (Qwen3-1.7B, Qwen3.5-4B, Qwen3.6-35B, MiniCPM-V-4.7-35B)
 ├── microbench/          # Standalone C++/C HVX/HMX/UDMA kernel & DDR bandwidth microbenchmarks
@@ -47,6 +48,15 @@ powershell -ExecutionPolicy Bypass -File .\win_host\build_win_host.ps1 `
   Compares full-model Decode (140 tokens crossing `kv_len=128`), Perplexity (ΔPPL), KL divergence, Top-1/Top-5 agreement, and native HMX Prefill (`pf256`) directly against independent `llama.cpp` pure CPU (`dev_name="CPU"`).
 
 ### 3. End-to-End Real Model Benchmarks
+- **MiniCPM5-15B-A2.5B (`Q4_K_M`, 28L, 9.12 GB, 1 Dense + 27 MoE `160E` Top-16 + Un-gated Shared, `32Q/2KV`)**:
+  ```powershell
+  # 1. Compile (x64 venv with ortools)
+  C:\Users\<you>\.test-venv-3.11-x64\Scripts\python.exe bench\bench_minicpm5_15b_v81.py compile
+  # 2. Benchmark & Cross-Engine Verify on Hexagon v81 (ARM64 venv)
+  C:\Users\<you>\.test-venv-3.11\Scripts\python.exe bench\bench_minicpm5_15b_v81.py bench
+  C:\Users\<you>\.test-venv-3.11\Scripts\python.exe bench\bench_minicpm5_15b_v81.py verify
+  ```
+  See **[`MINICPM5_15B_REPORT.md`](MINICPM5_15B_REPORT.md)** for full architecture notes, code changes, reproduction steps, and verified benchmark/accuracy results.
 - **MiniCPM-V-4.7-35B-A3B (`Q4_K_M`, 40L, 21.16 GB, 256E MoE + 30 GDN + 10 FullAttn)**:
   ```powershell
   python bench\bench_minicpmv47_35b_v81.py compile
@@ -63,6 +73,7 @@ powershell -ExecutionPolicy Bypass -File .\win_host\build_win_host.ps1 `
 | Model | Decode (`tg32` DSP / Host) | Native Prefill (`pp256`–`pp1024`) | Cross-Engine vs `llama.cpp` CPU |
 |---|---|---|---|
 | **Qwen3-1.7B** (`Q4_K_M`, 28L) | `77.5` / `76.2 tok/s` | `2,673 tok/s` (`pp256`) | `cos=0.9975`, `ΔPPL=0.42%`, `pf256 Top-1 MATCH` |
+| **MiniCPM5-15B-A2.5B** (`Q4_K_M`, 28L) | `49.3` / `48.6 tok/s` (peak `50.7`) | `247.1`–`247.5 tok/s` (`pp256`/`pp512`), `242.7 tok/s` (`pp1024`) | `cos=0.9919`, `KL=0.024`, `ΔPPL=1.10%`, `pf256 Top-1 MATCH`, `32/32` exact gen |
 | **MiniCPM-V-4.7-35B-A3B** (`Q4_K_M`, 40L) | `38.0` / `37.4 tok/s` (peak `38.8`) | `627`–`633 tok/s` | `cos=0.9989`, `KL=0.0035`, `ΔPPL=0.36%`, `Top-1 98.6%` |
 
 See [`reports/flagmega_hexagon_v81_report.html`](reports/flagmega_hexagon_v81_report.html) and [`reports/hexagon_v81_verification_report.md`](reports/hexagon_v81_verification_report.md) for full details.
