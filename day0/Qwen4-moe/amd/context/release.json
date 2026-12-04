@@ -1,0 +1,70 @@
+{
+  "model_slug": "qwen4-35b-a3b-w8a8",
+  "model": "Qwen4-35B-A3B-W8A8-PLE-BF16",
+  "quantization": "W8A8 (int8 per-channel weights, dynamic per-token int8 activations); PLE table BF16",
+  "base_image": "harbor.baai.ac.cn/flagos-app/vllm0.32.0-amd-rocm7.2.4@sha256:67f9deb609e210422fbcd15794e72ca08affe3fdf101b9f70f770ce2836f2c6a",
+  "gpu": "gfx1151 (AMD Ryzen AI Max+ 395 / Radeon 8060S)",
+  "arch": "amd64",
+  "rocm": "7.2.4",
+  "python": "3.12.13",
+  "gpu_compiler": "flagtree",
+  "gpu_compiler_version": "0.7.0+amd3.6",
+  "python_env": "base image venv /flagos; FlagGems / FlagGems-vllm / vllm-plugin-FL replaced by the wheels below (pip --no-deps --force-reinstall); full list /opt/flagos-pip-freeze.txt",
+  "components": {
+    "flaggems": {
+      "url": "https://github.com/kevinzs2048/FlagGems",
+      "branch": "qwen4-moe-20261204",
+      "commit": "e94848f530bad30659440b40a7e2d719c52b9da6",
+      "tree": "8a3a84a53b3f289e35cfe35d5df531ce05f02935",
+      "wheel": "flag_gems-0.0.0-py3-none-any.whl",
+      "wheel_sha256": "70d43c14a48a35490baf7a26f1595c0fde613d18579561db30ce86ef00ea98bf"
+    },
+    "flaggems_vllm": {
+      "url": "https://github.com/kevinzs2048/FlagGems-vllm",
+      "branch": "qwen4-moe-20261204",
+      "commit": "bae90d83f12775bb26f222e2e26b325405edb35d",
+      "tree": "4a45622de268abd3e061b208b781c41d69290c1b",
+      "wheel": "flaggems_vllm-0.1.0-py3-none-any.whl",
+      "wheel_sha256": "3018f12f7d9c7b60025c2f387f5e8c1fe7681c618edee7a0b1f61b104d89c998"
+    },
+    "vllm_plugin_fl": {
+      "url": "https://github.com/kevinzs2048/vllm-plugin-FL",
+      "branch": "qwen4-moe-20261204",
+      "commit": "5fd9a632065ce7e0e715de9f86f49bd431877f72",
+      "tree": "17e8d95167a5d62affc0db192b018be71629f36d",
+      "wheel": "vllm_plugin_fl-0.0.0-py3-none-any.whl",
+      "wheel_sha256": "043bc0fdede5f2775324140b53e9e73c3334bb0d829f891dc6ea29015e3bf56c"
+    },
+    "vllm": {
+      "version": "0.32.0+flagos",
+      "source": "from the base image (vLLM v0.32.0, 5df63a72, FlagOS build)"
+    },
+    "flagtree": {
+      "version": "0.7.0+amd3.6",
+      "source": "from the base image (/opt/flagtree)"
+    },
+    "torch": {
+      "version": "2.13.0+rocm7.2",
+      "source": "from the base image (gfx1151 in arch list)"
+    },
+    "flagcx": {
+      "version": "0.14.1+rocm7.2.4",
+      "source": "from the base image (not used: single GPU)"
+    }
+  },
+  "runtime_env": {
+    "VLLM_PLUGINS": "fl",
+    "USE_FLAGGEMS": "1",
+    "GEMS_VENDOR": "amd",
+    "VLLM_FL_CONFIG": "/opt/flagos/amd-flaggems-only.yaml",
+    "VLLM_FL_USE_FLAGGEMS_ATTN": "1",
+    "VLLM_FL_STRICT": "1",
+    "VLLM_FL_FLAGOS_BLACKLIST": "__no_blacklist__",
+    "VLLM_FL_GEMS_FORCE_OPS": "add,cos"
+  },
+  "dispatch_config_sha256": "3d4353dc788b489368ca32e9c879ce8636075a5135aca1e8eaec6aca8d11da7e",
+  "opt_in_not_default": [
+    "VLLM_FL_LMHEAD_INT8=1 (int8 lm_head, changes numerics)"
+  ],
+  "base_image_tag": "harbor.baai.ac.cn/flagos-app/vllm0.32.0-amd-rocm7.2.4:2.3.0-0.5.0.dev0_g814b6d3.d20261117"
+}

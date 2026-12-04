@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Serving benchmark against a running server: random prompts, input/output lengths fixed, ignore_eos.
+# usage: bench-serve "4096:1024 8192:1024" "1 2"     (results: /root/bench/*.json)
+set -euo pipefail
+PAIRS=${1:-"4096:1024 8192:1024"}; CONC=${2:-"1 2"}
+URL=${URL:-http://localhost:${PORT:-8000}}; NAME=${SERVED_MODEL_NAME:-Qwen4-35B-A3B-W8A8}
+MODEL=${MODEL:-/models/Qwen4-35B-A3B-W8A8}; OUT=${OUT:-/root/bench}; mkdir -p "$OUT"
+for pq in $PAIRS; do in=${pq%:*}; out=${pq#*:}
+  for c in $CONC; do
+    for phase in warmup run; do
+      n=$([ $phase = warmup ] && echo $c || echo $((4 * c)))
+      # client side: no platform plugin (only one may be active per process)
+      env -u VLLM_PLUGINS vllm bench serve --backend openai --base-url "$URL" --model "$NAME" \
+        --tokenizer "$MODEL/tokenizer-compat" --dataset-name random --num-prompts $n \
+        --input-len $in --output-len $out --random-range-ratio 0 --ignore-eos --seed 0 \
+        --request-rate inf --max-concurrency $c --percentile-metrics ttft,tpot,itl,e2el --metric-percentiles 50,99 \
+        $([ $phase = run ] && echo --save-result --result-dir "$OUT" --result-filename "in${in}_out${out}_c${c}.json") \
+        > "$OUT/in${in}_out${out}_c${c}_$phase.log" 2>&1
+    done
+    python - "$OUT/in${in}_out${out}_c${c}.json" $in $c <<'PY'
+import json, sys
+r = json.load(open(sys.argv[1])); L = int(sys.argv[2]); c = int(sys.argv[3])
+ttft = r["mean_ttft_ms"] / 1e3; tpot = r["mean_tpot_ms"]
+print(f"in={L} out={r.get('total_output_tokens', 0)//max(1, r.get('completed', 1))} conc={c}: TTFT {ttft:.2f} s "
+      f"(prefill {L/ttft:.0f} tok/s/req) | TPOT {tpot:.2f} ms (decode {1000/tpot:.1f} tok/s/req, {c*1000/tpot:.1f} total) "
+      f"| output throughput {r['output_throughput']:.1f} tok/s | completed {r['completed']}")
+PY
+  done
+done

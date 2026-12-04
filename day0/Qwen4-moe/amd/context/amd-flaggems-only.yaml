@@ -1,0 +1,19 @@
+# Strict "FlagGems only" dispatch config for AMD gfx1150 (890M).
+# Every dispatchable op resolves to flagos (FlagGems); no vendor / reference fallback.
+prefer: flagos
+strict: true
+op_backends:
+  attention_backend: [flagos]      # -> AttentionFLBackend (flaggems_vllm flash_attn_varlen_func), needs VLLM_FL_USE_FLAGGEMS_ATTN=1
+  rms_norm: [flagos]
+  silu_and_mul: [flagos]
+  gelu_and_mul: [flagos]
+  rotary_embedding: [flagos]
+  fused_moe: [flagos]
+  topk_softmax: [flagos]
+  grouped_topk: [flagos]
+  moe_align_block_size: [flagos]
+  moe_sum: [flagos]
+  invoke_fused_moe_triton_kernel: [flagos]
+  dynamic_per_token_quant_int8: [flagos]
+# pow/float_power/cat verified working with FlagGems 292cec3 on gfx1150 -> not blacklisted
+flagos_blacklist: []

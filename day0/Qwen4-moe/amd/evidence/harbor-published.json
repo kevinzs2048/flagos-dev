@@ -1,0 +1,8 @@
+{
+ "image": "harbor.baai.ac.cn/flagos-inner-models-release/flagrelease-qwen4-35b-a3b-w8a8-amd-tree_0.7.0_amd3.6-gems_e94848f530ba-vllm_0.32.0_flagos-plugin_5fd9a632065c-cx_0.14.1-python_3.12.13-torch_2.13.0_rocm7.2-pcp_rocm7.2.4-gpu_gfx1151-arc_amd64-driver_none:202612040528",
+ "manifest_digest": "sha256:29c48f63ddc5049a040a70cc268e0dc3264e807ba9ae102f50788039b125cbcf",
+ "config_digest": "sha256:02e3de63d16d3e337e1368e897862d22a031be09c928150497f26bf4a5da8204",
+ "base_image": "harbor.baai.ac.cn/flagos-app/vllm0.32.0-amd-rocm7.2.4@sha256:67f9deb609e210422fbcd15794e72ca08affe3fdf101b9f70f770ce2836f2c6a",
+ "pushed": "2026-12-04",
+ "tool": "podman 5.7.0 push --digestfile"
+}

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# vLLM + vllm-plugin-FL server for Qwen4-35B-A3B W8A8 on gfx1151 (parameters as measured on the Ryzen AI Max+ 395).
+set -euo pipefail
+MODEL=${MODEL:-/models/Qwen4-35B-A3B-W8A8}
+test -s "$MODEL/config.json" || { echo "missing $MODEL/config.json (mount the weights at /models)"; exit 1; }
+test -d "$MODEL/tokenizer-compat" || { echo "missing $MODEL/tokenizer-compat"; exit 1; }
+exec vllm serve "$MODEL" \
+  --served-model-name "${SERVED_MODEL_NAME:-Qwen4-35B-A3B-W8A8}" --host 0.0.0.0 --port "${PORT:-8000}" \
+  --dtype bfloat16 --gpu-memory-utilization "${GPU_MEMORY_UTILIZATION:-0.9}" \
+  --max-model-len "${MAX_MODEL_LEN:-32768}" --max-num-seqs "${MAX_NUM_SEQS:-8}" \
+  --no-enable-prefix-caching --engram-config '{"cpu_offload": false}' \
+  --limit-mm-per-prompt '{"image":4,"video":0}' "$@"
