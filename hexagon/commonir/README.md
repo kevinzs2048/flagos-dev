@@ -4,6 +4,8 @@
 > **与独立 FlagMega 的关系**：编译链路**零侵入、零依赖 FlagMega 源码**；产出的 Layer-2 纯 ISA `.so` 算子与 `manifest.json` 资产包可直接运行在独立 FlagMega 的 `HexagonSession` / FastRPC dmabuf 运行时之上，实现双方算子资产复用。  
 > **严格工程不变量**：所有编译生成的 Layer-2 算子 `.so` 经 `hexagon-llvm-objdump` 与 `hexagon-nm -u` 强门禁审计，保证 **0 `qurt_*`、0 `HAP_*`、0 `malloc/free`、0 `hexkl_*`、0 禁用 IEEE HVX / `vcvt`（QCS8550 `v73-noieee`）、0 算子级微内核**。
 
+> **一站式架构与性能汇总文档（推荐转发阅读）**：[`doc/CommonIR-Hexagon-Architecture-and-Performance.md`](doc/CommonIR-Hexagon-Architecture-and-Performance.md) ｜ **16 页架构 HTML PPT**：[`doc/FlagTree-CommonIR-Hexagon-Architecture-Deck.html`](doc/FlagTree-CommonIR-Hexagon-Architecture-Deck.html)
+
 ---
 
 ## 目录导航
@@ -321,6 +323,7 @@ EOF
 
 ## 6. 相关文档与原始数据索引
 
+- **一站式架构设计与全量性能汇总文档（单文件完整版）**：[`doc/CommonIR-Hexagon-Architecture-and-Performance.md`](doc/CommonIR-Hexagon-Architecture-and-Performance.md)
 - **交互式 CommonIR ↔ Hexagon 架构与集成 HTML PPT（16 页，Phase 1–5 全量版）**：[`doc/FlagTree-CommonIR-Hexagon-Architecture-Deck.html`](doc/FlagTree-CommonIR-Hexagon-Architecture-Deck.html)
 - **分阶段详细技术与调优报告**：
   - [`reports/PHASE2_REPORT.md`](reports/PHASE2_REPORT.md)（双层架构、纯生成式 HVX、PR #1421、5T 异步 HMX `7.23 TFLOPS`）
