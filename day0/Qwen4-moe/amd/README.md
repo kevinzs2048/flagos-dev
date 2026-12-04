@@ -10,7 +10,7 @@ the FlagOS AMD base image; the three adaptation packages are replaced by the com
 ## Release files and source code
 
 [Harbor README](context/README.md) · [Release Dockerfile](context/Dockerfile) · [Build the image / run on the host](BUILD.md) ·
-[Troubleshooting](TROUBLESHOOTING.md) · [Wheel manifest](context/release.json) · [Measurements](evidence/)
+[Troubleshooting](TROUBLESHOOTING.md) · [Evaluation](EVAL.md) · [Wheel manifest](context/release.json) · [Measurements](evidence/)
 
 The three operator and integration packages come from branch `qwen4-moe-20261204` of the **kevinzs2048 forks** (none of these
 commits is in upstream). The table links to the source used to build each wheel; `context/release.json` records the tree and
@@ -52,7 +52,11 @@ Weights are distributed separately: `modelscope download --model FlagRelease/Qwe
 
 Functional check (`smoke-test`): device gfx1151, GPU matmul, `/v1/models`, Chinese chat answer containing 北京 —
 [first start](evidence/bench_first_start.txt), [released image after rebuild with the final release.json](evidence/verify_released_image.txt).
-With a warm compiler cache the released image gives 4K-1K bs=1 TTFT 1.91 s. MATH-500 95.00% (2026-12-03, same stack on the host).
+With a warm compiler cache the released image gives 4K-1K bs=1 TTFT 1.91 s.
+
+**Accuracy** (released image + ModelScope weights, FlagEval sampling: temperature 1.0, top_p 0.95, top_k 20, thinking on;
+[how it was run](EVAL.md)): MATH-500 **93.80**, GPQA_Diamond **82.32** (FlagEval `flageval-llmeval:v1`), MMBench_en **93.00**
+(1000), MMStar **80.53** (full 1500) (evalscope).
 How these numbers relate to the offline (in-process) numbers of the optimization report: [TROUBLESHOOTING §5](TROUBLESHOOTING.md#5-serving-ttft-is-02-s-higher-than-the-offline-numbers).
 
 ## Layout
@@ -63,3 +67,4 @@ How these numbers relate to the offline (in-process) numbers of the optimization
 | `evidence/` | Benchmark / verification logs, host-vs-container comparison, Harbor push record, `pip freeze` of the image |
 | `BUILD.md` | Rebuild the image from the forks; run the same stack on the host without Docker |
 | `TROUBLESHOOTING.md` | Problems hit while packaging and serving, with fixes |
+| `EVAL.md` | Accuracy evaluation: FlagEval / evalscope setup, sampling parameters, results, pitfalls |

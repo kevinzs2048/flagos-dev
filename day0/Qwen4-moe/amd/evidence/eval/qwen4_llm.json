@@ -1,0 +1,20 @@
+{
+    "eval_model": "qwen4-35b-a3b-w8a8-amd-flagos-20261204",
+    "model_name": "Qwen4-35B-A3B-W8A8",
+    "base_url": "http://127.0.0.1:8000/v1/chat/completions",
+    "limit": 0,
+    "cache": 0,
+    "gen_kwargs": "temperature=1.0,top_p=0.95,top_k=20,min_p=0.0,presence_penalty=0.0,repetition_penalty=1.0,max_model_len=40960",
+    "tasks": ["math_500", "gpqa_diamond_generative_cot"],
+    "doc_ids": "",
+    "num_concurrent": 16,
+    "timeout": 10800,
+    "max_retries": 10,
+    "cached_only": false,
+    "samples_dir": "",
+    "num_fewshot": "",
+    "seed": "",
+    "feishu_proxy": "",
+    "feishu_webhook": "http://127.0.0.1:9/feishu-disabled",
+    "tokenizer": "Qwen/Qwen2.5-1.5B-Instruct"
+}

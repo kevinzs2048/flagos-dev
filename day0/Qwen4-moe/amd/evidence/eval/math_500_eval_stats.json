@@ -1,0 +1,13 @@
+{
+  "eval_model": "qwen4-35b-a3b-w8a8-amd-flagos-20261204",
+  "task": "math_500",
+  "model_name": "Qwen4-35B-A3B-W8A8",
+  "base_url": "http://127.0.0.1:8000/v1/chat/completions",
+  "start_time": "2026-12-04 09:54:53",
+  "end_time": "2026-12-04 11:11:43",
+  "wall_time_seconds": 4610,
+  "eval_time_seconds": 4610,
+  "status": "success",
+  "interrupt_count": 0,
+  "interrupts": []
+}

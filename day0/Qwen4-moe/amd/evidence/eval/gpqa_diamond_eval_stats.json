@@ -1,0 +1,13 @@
+{
+  "eval_model": "qwen4-35b-a3b-w8a8-amd-flagos-20261204",
+  "task": "gpqa_diamond_generative_cot",
+  "model_name": "Qwen4-35B-A3B-W8A8",
+  "base_url": "http://127.0.0.1:8000/v1/chat/completions",
+  "start_time": "2026-12-04 11:11:44",
+  "end_time": "2026-12-04 14:03:42",
+  "wall_time_seconds": 10318,
+  "eval_time_seconds": 10318,
+  "status": "success",
+  "interrupt_count": 0,
+  "interrupts": []
+}

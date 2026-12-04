@@ -1,0 +1,13 @@
+[2026-12-04 18:24:01] driver start
+[2026-12-04 18:54:51] driver start
+[2026-12-04 18:54:52] smoke done:  得分: exact_match,none=1.0，拒答: timeout=0, refusal_rate=0.0，总耗时(墙钟): 1m12s，纯评测耗时: 1m12s，中断次数: 0  得分: exact_match,strict-match=1.0，拒答: timeout=0, refusal_rate=0.0，总耗时(墙钟): 0m55s，纯评测耗时: 0m55s，中断次数: 0 
+    "limit": 0,
+[2026-12-04 18:54:52] start LLM full (math_500, gpqa_diamond_generative_cot)
+[2026-12-04 23:05:32] LLM full done: 评测完成，得分: exact_match,none=0.938，拒答: timeout=0, refusal_rate=0.0，总耗时(墙钟): 76m50s，纯评测耗时: 76m50s，中断次数: 0 评测完成，得分: exact_match,strict-match=0.8232323232323232，拒答: timeout=0, refusal_rate=0.0，总耗时(墙钟): 171m58s，纯评测耗时: 171m58s，中断次数: 0 
+|math_500|Yaml   |none  |     0|exact_match|↑  |0.938|±  |0.0108|
+|gpqa_diamond_generative_cot|      2|flexible-extract|     0|exact_match|↑  |0.6566|±  |0.0338|
+[2026-12-04 23:05:32] start mm_bench
+[2026-12-05 00:17:36] end mm_bench rc=0 iplier': None, 'display_unit': None, 'display_precision': 0}}}, primary_metric_identity=MetricIdentity(name='accuracy', aggregation='mean', dimensions={}), primary_metric_unavailable_reason=None, judge_summary=None, execution_summary=ExecutionSummary(requested=1000, succeeded=1000, errored=0, incomplete=False, subsets={'en': ExecutionSubset(requested=1000, succeeded=1000, errored=0)}), num=1000)}
+[2026-12-05 00:17:36] start mm_star
+[2026-12-05 03:17:18] end mm_star rc=0 -grained perception': ExecutionSubset(requested=250, succeeded=250, errored=0), 'instance reasoning': ExecutionSubset(requested=250, succeeded=250, errored=0), 'logical reasoning': ExecutionSubset(requested=250, succeeded=250, errored=0), 'math': ExecutionSubset(requested=250, succeeded=250, errored=0), 'science & technology': ExecutionSubset(requested=250, succeeded=250, errored=0)}), num=1500)}
+[2026-12-05 03:17:18] ALL_DONE
