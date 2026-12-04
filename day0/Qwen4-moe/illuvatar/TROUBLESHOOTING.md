@@ -33,7 +33,7 @@ The example selects physical card 6 on the host. Choose an available card and ma
 
 ## Triton-only startup raises KeyError for MR8_ROOT
 
-The published plugin can register native layout hooks during group-32 decode setup even when a Triton-only installation has no native directory. The r2 launcher enables native layouts and supplies `MR8_ROOT=/opt/flagos/native`. For a custom Triton-only build, use the reviewed plugin, which registers those hooks only when `MR_LAYOUT_COLD_GRAPH=1`. The regression test reproduced the failure on the release plugin and passed on the reviewed commit. [Source commits](README.md#release-files-and-source-code) · [Validation](evidence/review-validation.json)
+The published plugin can register native layout hooks during group-32 decode setup even when a Triton-only installation has no native directory. The r2 launcher enables native layouts and supplies `MR8_ROOT=/opt/flagos/native`. For a custom Triton-only build, use the reviewed plugin, which registers those hooks only when `MR_LAYOUT_COLD_GRAPH=1`. The regression test reproduced the failure on the release plugin and passed on the reviewed commit. [Source commits](BUILD.md#component-source-revisions) · [Validation](evidence/review-validation.json)
 
 ## Batch 2 decode regresses after changing expert layout
 

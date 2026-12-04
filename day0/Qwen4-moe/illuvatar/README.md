@@ -11,21 +11,9 @@ language:
 
 This release serves the W4A16 Qwen4-35B-A3B checkpoint on **one 32 GiB Iluvatar MR100 (MR-V100), TP=1**, using vLLM and vllm-plugin-FL. The published model declares `Qwen4MoeForConditionalGeneration`. It has 40 layers, hidden size 2,048, 256 routed experts with top-8 routing, and a 3-gram embedding. The server runs in language-model-only mode. Routed experts use symmetric 4-bit weights (group size 32) and BF16 activations. BF16 ngram embeddings use pinned CPU memory.
 
-## Release files and source code
+## Deployment links
 
 [Start vLLM](#4-start-the-vllm-inference-server) · [Call the API](#service-invocation) · [Build the image](BUILD.md) · [Base Dockerfile](base/Dockerfile) · [Release Dockerfile](context/Dockerfile) · [Troubleshooting](TROUBLESHOOTING.md)
-
-The three operator and integration packages in the Harbor image come from the following commits on `release/mr100-w4a16-r2` in the **kevinzs2048 forks**. The table links to the source used to build each wheel. The build manifest also records the corresponding tree and wheel hashes. [Wheel manifest](base/release.json)
-
-| Component | Commit in Harbor r2 | Where to inspect the changes |
-|---|---|---|
-| FlagGems | [`27dc16d8`](https://github.com/kevinzs2048/FlagGems/commit/27dc16d89b79fc587ee355e29802bb684cef5014) | [MR100 projection and TLE operators](https://github.com/kevinzs2048/FlagGems/tree/27dc16d89b79fc587ee355e29802bb684cef5014/src/flag_gems/runtime/backend/_iluvatar/ops), [W4A16 expert layout](https://github.com/kevinzs2048/FlagGems/blob/27dc16d89b79fc587ee355e29802bb684cef5014/src/flag_gems/runtime/backend/_iluvatar/ops/qwen4_expert_layout.py) |
-| FlagGems-vllm | [`5cb76c67`](https://github.com/kevinzs2048/FlagGems-vllm/commit/5cb76c67344b075b5dab90398e4aaeafcf201f56) | [Iluvatar QSA union](https://github.com/kevinzs2048/FlagGems-vllm/blob/5cb76c67344b075b5dab90398e4aaeafcf201f56/src/flaggems_vllm/ops/qwen4/qsa_union_iluvatar.py), [sparse paged attention](https://github.com/kevinzs2048/FlagGems-vllm/blob/5cb76c67344b075b5dab90398e4aaeafcf201f56/src/flaggems_vllm/ops/qwen4/qsa_sparse_paged_attention.py) |
-| vllm-plugin-FL | [`11e49096`](https://github.com/kevinzs2048/vllm-plugin-FL/commit/11e490963dd8741b8e54a931990a90702cbbcd7a) | [W4A16 group-32 decode dispatch](https://github.com/kevinzs2048/vllm-plugin-FL/blob/11e490963dd8741b8e54a931990a90702cbbcd7a/vllm_fl/patches/qwen4_g32_decode.py), [expert layout and CUDA Graph selection](https://github.com/kevinzs2048/vllm-plugin-FL/blob/11e490963dd8741b8e54a931990a90702cbbcd7a/vllm_fl/patches/qwen4_expert_layout.py) |
-
-**Post-release review.** The plugin's `review/mr100-w4a16-r2` branch preserves the COREX C++/CUDA sources and build script for the two expert libraries already shipped as binaries. A second commit fixes startup in a Triton-only configuration. The Harbor image uses the plugin commit in the table. [Native source and build script](https://github.com/kevinzs2048/vllm-plugin-FL/tree/786a4c11f0674ca7dd6655ee25860404e1c84b08/csrc/iluvatar/qwen4_w4a16) · [Triton-only fix and regression test](https://github.com/kevinzs2048/vllm-plugin-FL/commit/87b47b057b2026527d2db0874da426893de35dfc) · [Candidate validation](evidence/review-validation.json)
-
-The deployment recipe was archived in the private auto-day0 fork. All files needed to follow the deployment guide are available here. [auto-day0 provenance, collaborator access required](https://github.com/kevinzs2048/auto-day0/commit/9c294566e1c1f1252a8a7fa90202c3bcb4a42fab)
 
 ## Evaluation results
 
@@ -44,38 +32,24 @@ All three output streams matched the earlier run on the same ModelScope weights 
 
 | Component | Release configuration |
 |---|---|
-| Host | Linux x86_64, Iluvatar driver 5.0.0, COREX driver libraries under `/usr/local/corex/lib64` |
+| Host CPU and OS | x86_64 Linux (`linux/amd64`) |
+| GPU and driver | 1 × Iluvatar MR100 (MR-V100), 32 GiB, driver 5.0.0, COREX driver libraries under `/usr/local/corex/lib64` |
 | Runtime | COREX 4.5.0, Python 3.12.11, PyTorch 2.10.0+corex.4.5.0, FlagTree 0.7.0+iluvatar3.6 |
-| vLLM | 0.32.0+empty, `5df63a7203cd` |
-| vllm-plugin-FL | `11e490963dd8741b8e54a931990a90702cbbcd7a` |
-| FlagGems | `27dc16d89b79fc587ee355e29802bb684cef5014` |
-| FlagGems-vllm | `5cb76c67344b075b5dab90398e4aaeafcf201f56` |
+| vLLM | 0.32.0+empty |
 | Weights | 33 safetensors shards from the pinned ModelScope revision, mounted read-only at `/model` |
 | Container name | `qwen4-mr100` |
 | API model name | `qwen4-w4a16` |
 
 ### 1. Download the FlagOS image
 
-Harbor tag:
-
-```text
-harbor.baai.ac.cn/flagos-inner-models-release/flagrelease-qwen4-35b-a3b-w4a16-iluvatar-tree_0.7.0_iluvatar3.6-gems_27dc16d8-vllm_0.32.0_empty-plugin_11e49096-cx_none-python_3.12.11-torch_2.10.0_corex.4.5.0-pcp_corex4.5.0-gpu_mr-v100-arc_amd64-driver_none:202612040507
-```
-
-For a registry installation, log in with an authorized Harbor account and pull the exact published manifest.
+Run on the x86_64 host. Keep `IMAGE_REF` in the same shell for the startup commands.
 
 ```bash
-docker login harbor.baai.ac.cn
-export IMAGE_REF="harbor.baai.ac.cn/flagos-inner-models-release/flagrelease-qwen4-35b-a3b-w4a16-iluvatar-tree_0.7.0_iluvatar3.6-gems_27dc16d8-vllm_0.32.0_empty-plugin_11e49096-cx_none-python_3.12.11-torch_2.10.0_corex.4.5.0-pcp_corex4.5.0-gpu_mr-v100-arc_amd64-driver_none@sha256:bc46c4a86069b75e9752f199fa91f5f309db88e697a5bdbf63d1b699abcb83d3"
+export IMAGE_REF="harbor.baai.ac.cn/flagrelease-public/flagrelease-qwen4-35b-a3b-w4a16-iluvatar-tree_0.7.0_iluvatar3.6-gems_27dc16d8-vllm_0.32.0_empty-plugin_11e49096-cx_none-python_3.12.11-torch_2.10.0_corex.4.5.0-pcp_corex4.5.0-gpu_mr-v100-arc_amd64-driver_none:202612040507"
 docker pull "$IMAGE_REF"
 ```
 
-For an offline installation, load the archive and select its local tag in the same host shell.
-
-```bash
-docker load -i mr100-w4a16-fl-r2.docker.tar.gz
-export IMAGE_REF=flagos/qwen4-mr100-w4a16:20261204-r2
-```
+Published manifest: `sha256:bc46c4a86069b75e9752f199fa91f5f309db88e697a5bdbf63d1b699abcb83d3`.
 
 ### 2. Download the model from ModelScope
 

@@ -2,12 +2,13 @@
 
 This image runs vLLM with vllm-plugin-FL. Download the model from ModelScope and mount it read-only. The default entry point handles the published model's architecture names and BF16 ngram CPU offload. The image includes the launch configuration and developer materials.
 
-## Load the image and download the model
+## Pull the image and download the model
 
-Run on a Linux amd64 host with Docker and the Iluvatar driver. The offline archive loads the tag `flagos/qwen4-mr100-w4a16:20261204-r2`.
+Run on a Linux amd64 host with Docker and the Iluvatar driver.
 
 ```bash
-docker load -i mr100-w4a16-fl-r2.docker.tar.gz
+export IMAGE_REF="harbor.baai.ac.cn/flagrelease-public/flagrelease-qwen4-35b-a3b-w4a16-iluvatar-tree_0.7.0_iluvatar3.6-gems_27dc16d8-vllm_0.32.0_empty-plugin_11e49096-cx_none-python_3.12.11-torch_2.10.0_corex.4.5.0-pcp_corex4.5.0-gpu_mr-v100-arc_amd64-driver_none:202612040507"
+docker pull "$IMAGE_REF"
 export MODEL_DIR=/data/models/Qwen4-35B-A3B-W4A16-iluvatar-FlagOS
 modelscope download FlagRelease/Qwen4-35B-A3B-W4A16-iluvatar-FlagOS \
   --revision 9903519c1d8305dc2da11a37fe84acc24ecb9b04 \
@@ -26,7 +27,7 @@ docker run -d --name qwen4-mr100 \
   --ipc=host --ulimit memlock=-1:-1 \
   -v /usr/local/corex/lib64:/hostdrv:ro \
   -v "$MODEL_DIR:/model:ro" \
-  -p 127.0.0.1:8000:8000 flagos/qwen4-mr100-w4a16:20261204-r2
+  -p 127.0.0.1:8000:8000 "$IMAGE_REF"
 docker logs -f qwen4-mr100
 ```
 
@@ -41,7 +42,7 @@ curl -fsS http://127.0.0.1:8000/v1/chat/completions \
 
 ## Runtime
 
-The image uses COREX 4.5.0, PyTorch 2.10.0+corex.4.5.0, vLLM 0.32.0+empty, vllm-plugin-FL, FlagGems and FlagGems-vllm. Routed experts use symmetric INT4 weights (group size 32) and BF16 activations. The runtime uses a 4 GiB KV cache, a prefill budget of 2,048 tokens per step, and decode CUDA Graphs for batch sizes 1 through 4.
+The image uses COREX 4.5.0, PyTorch 2.10.0+corex.4.5.0, and vLLM 0.32.0+empty. Routed experts use symmetric INT4 weights (group size 32) and BF16 activations. The runtime uses a 4 GiB KV cache, a prefill budget of 2,048 tokens per step, and decode CUDA Graphs for batch sizes 1 through 4.
 
 The entry point recognizes the pinned ModelScope configuration by its SHA-256. For this revision it creates a container-local model directory containing links to the mounted files and the bundled vLLM-compatible configuration. All weights are read directly from the mounted ModelScope checkpoint. Other configurations are passed to the original vLLM entry point.
 
