@@ -1,0 +1,11 @@
+# Qwen4-MoE RC1 on M5 Pro · Troubleshooting
+
+| Symptom | Check or resolution |
+|---|---|
+| The launcher exits during the hardware check | Use a native arm64 terminal on Mac17,9. Confirm `uname -m`, `sysctl -n hw.model` and `xcrun --find clang`. |
+| The checkpoint check fails, or a generic vLLM install does not recognize the model | Run the RC1 launcher’s `check` command against the complete W4A8 export. The 13 shard sizes must match, and the model metadata, smoothing file and compatible tokenizer must match their recorded hashes. The package activates FL and selects its local checkpoint loader. |
+| A code change is faster but changes the greedy output | Use the packaged `bench` command and check all 128 token IDs on the fixed prompt. The first CPU attention implementation diverged on token 1. A grouped FP32 projection experiment matched only the first 83 tokens. The release preserves reduction order in the sensitive projections and attention value accumulation. This fixed-prompt check and the short chat request exercise different failure modes. |
+| Throughput differs between the unpacked runtime and a development checkout | Use the same checkpoint, prompt IDs, thread counts (16 prefill / 12 decode) and warmup. Alternate the order of runs. The RC1 retest recorded 234.19 / 29.24 tokens/s (PP512 / TG128); the development run in that comparison recorded 236.71 / 25.26. In a separate controlled test, two additional file scans lowered median RC1 decode from 25.93 to 23.73 tokens/s. Background activity can change the result; its contribution to the earlier overnight difference was not quantified. |
+| The OpenAI-compatible endpoint is not ready immediately | Wait for weight preparation and the initial JIT compilation. Check the startup log for `Platform plugin fl is activated`, then request `/v1/models` before sending a chat request. Stop the server before launching a separate benchmark process. |
+
+The December 3 development comparison used a different time window and two quantization formats. FlagOS W4A8 + Smooth measured 288.90 / 31.16 tokens/s. CPU-only llama.cpp with Q4_0 experts and FP16 dense layers measured 154.94 / 30.34. Use these as a paired development comparison. For published RC1 figures use the [three measured rounds and median](benchmark.jsonl).
