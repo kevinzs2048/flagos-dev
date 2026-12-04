@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FlagMega × 高通 Hexagon v81 阶段总结报告</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --slide-bg: #ffffff;
+    --ink: #0f172a;
+    --muted: #475569;
+    --subtle: #64748b;
+    --line: #e2e8f0;
+    --primary: #1d4ed8;
+    --primary-dark: #1e3a8a;
+    --primary-soft: #eff6ff;
+    --teal: #0f766e;
+    --teal-soft: #f0fdfa;
+    --amber: #b45309;
+    --amber-soft: #fffbeb;
+    --dark-card: #0f172a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 16px 48px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Toolbar */
+  .toolbar {
+    width: 1280px;
+    max-width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #cbd5e1;
+    font-size: 13px;
+    margin-bottom: 12px;
+    padding: 0 4px;
+  }
+  .toolbar .title-mini { font-weight: 600; color: #f8fafc; }
+  .toolbar .controls { display: flex; gap: 8px; align-items: center; }
+  .toolbar button {
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .toolbar button:hover { background: #334155; border-color: #60a5fa; }
+  .toolbar button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .slide-counter { font-variant-numeric: tabular-nums; color: #94a3b8; margin: 0 6px; font-weight: 600; }
+
+  /* Deck */
+  .deck {
+    width: 1280px;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  body.present-mode { justify-content: center; padding: 12px; }
+  body.present-mode .deck { gap: 0; }
+  body.present-mode .slide { display: none; }
+  body.present-mode .slide.current { display: flex; }
+
+  /* 16:9 Slide */
+  .slide {
+    width: 1280px;
+    max-width: 100%;
+    min-height: 720px;
+    background: var(--slide-bg);
+    border-radius: 14px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .slide-header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 65%, #1d4ed8 100%);
+    color: #fff;
+    padding: 26px 44px 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    position: relative;
+  }
+  .slide-header::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #38bdf8, #818cf8, #2dd4bf);
+  }
+  .kicker {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: #7dd3fc;
+    margin-bottom: 6px;
+  }
+  .slide-title {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    line-height: 1.2;
+  }
+  .page-badge {
+    font-size: 14px;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    padding: 6px 16px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .slide-body {
+    flex: 1;
+    padding: 28px 44px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  .slide-footer {
+    padding: 12px 44px 16px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--subtle);
+    background: #f8fafc;
+  }
+
+  /* Lead Banner */
+  .lead-banner {
+    background: var(--primary-soft);
+    border-left: 5px solid var(--primary);
+    border-radius: 10px;
+    padding: 16px 22px;
+    font-size: 16px;
+    line-height: 1.55;
+    color: #1e293b;
+  }
+  .lead-banner strong { color: var(--primary-dark); }
+
+  /* Grids */
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+
+  /* Cards */
+  .card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card.soft-blue { background: #f8fbff; border-color: #bfdbfe; }
+  .card.soft-teal { background: var(--teal-soft); border-color: #99f6e4; }
+  .card.soft-amber { background: var(--amber-soft); border-color: #fde68a; }
+  .card.dark { background: var(--dark-card); color: #f8fafc; border-color: #1e293b; }
+
+  .card-head { display: flex; align-items: center; gap: 11px; }
+  .icon-pill {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .pill-blue { background: #dbeafe; color: #1d4ed8; }
+  .pill-teal { background: #ccfbf1; color: #0f766e; }
+  .pill-indigo { background: #e0e7ff; color: #4338ca; }
+  .pill-amber { background: #fef3c7; color: #b45309; }
+
+  .card h3 { font-size: 17px; font-weight: 800; color: var(--ink); }
+  .card.dark h3 { color: #f8fafc; }
+
+  .card ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: #334155;
+  }
+  .card.dark ul { color: #cbd5e1; }
+  .card ul li { position: relative; padding-left: 16px; }
+  .card ul li::before {
+    content: "▸";
+    position: absolute;
+    left: 0;
+    color: var(--primary);
+    font-weight: 800;
+  }
+  .card.soft-teal ul li::before { color: var(--teal); }
+  .card.soft-amber ul li::before { color: var(--amber); }
+  .card.dark ul li::before { color: #38bdf8; }
+
+  /* Pipeline (Slide 1) */
+  .pipeline {
+    display: grid;
+    grid-template-columns: 1fr 28px 1.15fr 28px 1.15fr 28px 1.1fr;
+    align-items: stretch;
+    gap: 6px;
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 20px;
+  }
+  .pipe-step {
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .pipe-step.highlight {
+    background: linear-gradient(180deg, #eff6ff 0%, #ffffff 100%);
+    border: 2px solid #2563eb;
+  }
+  .step-tag { font-size: 11px; font-weight: 800; color: var(--primary); text-transform: uppercase; letter-spacing: 0.6px; }
+  .step-title { font-size: 16px; font-weight: 800; color: var(--ink); }
+  .step-desc { font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .pipe-arrow { display: flex; align-items: center; justify-content: center; color: #2563eb; font-size: 22px; font-weight: 900; }
+
+  /* KPI Row */
+  .kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .kpi {
+    background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+    border: 1px solid #bfdbfe;
+    border-radius: 12px;
+    padding: 16px 20px;
+  }
+  .kpi.teal { background: linear-gradient(135deg, #f8fafc 0%, #f0fdfa 100%); border-color: #99f6e4; }
+  .kpi-val {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--primary-dark);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+  }
+  .kpi.teal .kpi-val { color: var(--teal); }
+  .kpi-label { font-size: 14.5px; font-weight: 700; color: var(--ink); margin-top: 5px; }
+  .kpi-sub { font-size: 12.5px; color: var(--subtle); margin-top: 3px; }
+
+  /* Table (Slide 3) */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 11px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  th {
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 700;
+    font-size: 13px;
+    border-top: 1px solid #cbd5e1;
+    border-bottom: 1.5px solid #cbd5e1;
+  }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: none; }
+  .win { color: #0f766e; font-weight: 800; }
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge-green { background: #dcfce7; color: #166534; }
+  .badge-blue { background: #dbeafe; color: #1e40af; }
+
+  /* Bar chart */
+  .bar-group { display: flex; flex-direction: column; gap: 13px; }
+  .bar-item { display: flex; flex-direction: column; gap: 5px; }
+  .bar-meta { display: flex; justify-content: space-between; font-size: 13px; color: #334155; font-weight: 600; }
+  .bar-track {
+    height: 16px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    position: relative;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .fill-fm { background: linear-gradient(90deg, #2563eb, #0ea5e9); }
+  .fill-lc { background: #94a3b8; }
+  .roofline-mark { position: absolute; top: 0; bottom: 0; left: 91%; border-left: 2px dashed #dc2626; }
+
+  @media print {
+    body { background: #fff; padding: 0; }
+    .toolbar { display: none !important; }
+    .deck { gap: 0; width: 100%; }
+    .slide {
+      display: flex !important;
+      width: 100%;
+      min-height: 100vh;
+      border-radius: 0;
+      box-shadow: none;
+      page-break-after: always;
+      break-after: page;
+    }
+    .slide:last-child { page-break-after: auto; break-after: auto; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="title-mini">FlagMega × 高通 Hexagon v81 汇报（3 页精简版）</div>
+  <div class="controls">
+    <button id="btnScroll" class="active" onclick="setMode('scroll')">全文浏览</button>
+    <button id="btnPresent" onclick="setMode('present')">放映模式 (←/→)</button>
+    <span class="slide-counter" id="counter">1 / 3</span>
+    <button onclick="prevSlide()">上一页</button>
+    <button onclick="nextSlide()">下一页</button>
+    <button onclick="window.print()">导出 PDF</button>
+  </div>
+</div>
+
+<div class="deck">
+
+  <!-- ==================== SLIDE 1 ==================== -->
+  <section class="slide current" data-slide="1">
+    <header class="slide-header">
+      <div>
+        <div class="kicker">01 · Core Value</div>
+        <h1 class="slide-title">FlagMega 核心价值：面向端侧大模型的全栈原生编译器</h1>
+      </div>
+      <div class="page-badge">1 / 3</div>
+    </header>
+
+    <div class="slide-body">
+      <div class="lead-banner">
+        <strong>一句话定位：</strong>FlagMega 不是上层推理胶水框架，而是<strong>把大模型计算图直接编译为芯片原生高性能代码</strong>的编译器底座，用于在受限端侧硬件上跑出极致吞吐与全 NPU 卸载能力。
+      </div>
+
+      <!-- Clean 4-step Flow -->
+      <div class="pipeline">
+        <div class="pipe-step">
+          <span class="step-tag">Step 1</span>
+          <span class="step-title">主流模型直读</span>
+          <span class="step-desc">直接导入标准量化权重，统一覆盖稠密、混合注意力与稀疏 MoE</span>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step highlight">
+          <span class="step-tag">Step 2</span>
+          <span class="step-title">全图静态编译</span>
+          <span class="step-desc">跨层算子融合与静态显存规划，彻底消除运行时调度开销</span>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step highlight">
+          <span class="step-tag">Step 3</span>
+          <span class="step-title">芯片原生指令</span>
+          <span class="step-desc">直连 NPU 向量/矩阵/DMA 单元，紧贴硬件算力与带宽上限</span>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step">
+          <span class="step-tag">Step 4</span>
+          <span class="step-title">灵活部署落地</span>
+          <span class="step-desc">既可独立全栈推理，也可与 llama.cpp 无缝协同部署</span>
+        </div>
+      </div>
+
+      <!-- 3 Executive Pillars -->
+      <div class="grid-3" style="flex:1;">
+        <div class="card soft-blue">
+          <div class="card-head">
+            <span class="icon-pill pill-blue">01</span>
+            <h3>去调度化，直达硬件极限</h3>
+          </div>
+          <ul>
+            <li>全图静态编排替代逐算子动态调度，单次调用串联全模型，显著压低端侧延迟。</li>
+            <li>直接生成芯片原生向量与矩阵流水线，将访存带宽压榨至物理上限。</li>
+          </ul>
+        </div>
+
+        <div class="card soft-teal">
+          <div class="card-head">
+            <span class="icon-pill pill-teal">02</span>
+            <h3>大 MoE 与新架构核心红利</h3>
+          </div>
+          <ul>
+            <li>针对 <strong>稀疏 MoE、混合线性注意力（GDN）</strong> 原生融核，避免通用框架算子碎片化拖累。</li>
+            <li>精细内存控容，32 GB 端侧设备即可实现 <strong>35B 全层 NPU 卸载</strong>，无 CPU 回退。</li>
+          </ul>
+        </div>
+
+        <div class="card soft-amber">
+          <div class="card-head">
+            <span class="icon-pill pill-amber">03</span>
+            <h3>开放协同，平滑演进</h3>
+          </div>
+          <ul>
+            <li>打通与 <strong>llama.cpp 生态</strong> 的状态互通，支持按场景自由组合最优 Prefill / Decode 引擎。</li>
+            <li>一套编译底座兼容高通多代芯片（v73 → v81），大幅降低新硬件与新模型适配成本。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <footer class="slide-footer">
+      <span><strong>FlagMega · FlagTree</strong> | 端侧大模型编译与推理总结</span>
+      <span>目标平台：高通 Snapdragon X2 Elite (Hexagon v81) · Windows 11 ARM64</span>
+    </footer>
+  </section>
+
+  <!-- ==================== SLIDE 2 ==================== -->
+  <section class="slide" data-slide="2">
+    <header class="slide-header">
+      <div>
+        <div class="kicker">02 · Hexagon v81 Adaptation</div>
+        <h1 class="slide-title">FlagMega 适配高通 Hexagon v81 的核心亮点工作</h1>
+      </div>
+      <div class="page-badge">2 / 3</div>
+    </header>
+
+    <div class="slide-body">
+      <div class="kpi-row">
+        <div class="kpi">
+          <div class="kpi-val">全硬件单元释放</div>
+          <div class="kpi-label">8×HVX + HMX + 8 MB VTCM</div>
+          <div class="kpi-sub">全面激活 Snapdragon X2 Elite NPU 算力与带宽</div>
+        </div>
+        <div class="kpi teal">
+          <div class="kpi-val">40 / 40 全层 NPU</div>
+          <div class="kpi-label">35B 大模型单会话全卸载</div>
+          <div class="kpi-sub">32 GB 端侧内存稳定常驻 20.9 GB，零 CPU 回退</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-val">打破内存带宽墙</div>
+          <div class="kpi-label">单会话多 Token 并行验证</div>
+          <div class="kpi-sub">共享一份权重跑 4–8 Token，吞吐跃升 3.2×–4.3×</div>
+        </div>
+      </div>
+
+      <!-- 4 Concise Highlight Cards -->
+      <div class="grid-2" style="flex:1;">
+        <div class="card soft-blue">
+          <div class="card-head">
+            <span class="icon-pill pill-blue">1</span>
+            <h3>Windows ARM64 + v81 全栈运行底座</h3>
+          </div>
+          <ul>
+            <li><strong>大模型全层常驻 NPU</strong>：突破 32 位地址空间与碎片限制，单会话延迟映射完整装下 35B 全 40 层权重。</li>
+            <li><strong>极速状态同步</strong>：实现按需区间同步，跨引擎状态交接提速 <strong>5×–25×</strong>，系统开销压至最低。</li>
+          </ul>
+        </div>
+
+        <div class="card soft-teal">
+          <div class="card-head">
+            <span class="icon-pill pill-teal">2</span>
+            <h3>HMX / HVX 核心算子全面提速</h3>
+          </div>
+          <ul>
+            <li><strong>矩阵与 MoE 深度优化</strong>：融合 MatMul+Residual+Row-Stats 尾部计算与多精度反量化流水线，MoE/GDN 融核吞吐再提 <strong>+17% ~ +38%</strong>。</li>
+            <li><strong>全规格注意力加速</strong>：泛化 HMX Flash-Attention 覆盖全比例 GQA 与长上下文，1.7B 原生 Prefill 达 <strong>2,674 tok/s（15.9×）</strong>，4B 原生 Prefill 突破 <strong>1,308 tok/s（+38%）</strong>。</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="icon-pill pill-indigo">3</span>
+            <h3>单会话多 Token 并行验证与投机解码</h3>
+          </div>
+          <ul>
+            <li><strong>同会话权重零冗余</strong>：单 cDSP 会话同时挂载 M=1 / M=4 / M=8 路径，共享权重与 KV/GDN 状态。</li>
+            <li><strong>零拷贝端到端提速（含混合 GDN 精确回滚）</strong>：打通纯 Attn 与混合 GDN+Attn 的 DSP 侧零权重重读状态回滚，实现真实端到端 <strong>2.2×–2.8×</strong> 倍率加速。</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="icon-pill pill-amber">4</span>
+            <h3>全谱系模型覆盖与生态平滑兼容</h3>
+          </div>
+          <ul>
+            <li><strong>全谱系模型覆盖与独立验证</strong>：全量打通 <strong>1.7B / 4B / Qwen3.6-35B / MiniCPM-V-4.7-35B</strong> 四款架构，通过 <strong>18 项单算子 PyTorch Golden</strong> 与 <strong>llama.cpp 纯 CPU 全词表对账</strong>（Cosine <strong>0.998–0.9996</strong>，PPL 差 <strong>0.36%–0.56%</strong>）。</li>
+            <li><strong>开放兼容多代芯片</strong>：既支持纯 FlagMega 独立推理，也打通 <code>llama.cpp</code> 混合协同，并完全兼容高通 v73 平台（26/26 单测与双架构编译全绿）。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <footer class="slide-footer">
+      <span><strong>工程成果：</strong>底座打通 · 算子满速 · 多 Token 破墙 · 生态闭环</span>
+      <span>对照基线：高通官方支持上游 llama.cpp HTP0 (v81)</span>
+    </footer>
+  </section>
+
+  <!-- ==================== SLIDE 3 ==================== -->
+  <section class="slide" data-slide="3">
+    <header class="slide-header">
+      <div>
+        <div class="kicker">03 · SOTA Performance Gains</div>
+        <h1 class="slide-title">实机 SOTA 性能收益：单 Token 贴顶，多 Token 破墙，35B 全线碾压</h1>
+      </div>
+      <div class="page-badge">3 / 3</div>
+    </header>
+
+    <div class="slide-body">
+      <!-- Top 3 Hero KPIs -->
+      <div class="kpi-row">
+        <div class="kpi teal">
+          <div class="kpi-val">225.0 tok/s (2.81×)</div>
+          <div class="kpi-label">1.7B 端到端精确投机解码</div>
+          <div class="kpi-sub">4B 混合 GDN 精确投机同步提速至 75.2 tok/s（2.22×）</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-val">75.5 tok/s (2.71×)</div>
+          <div class="kpi-label">35B MoE 全 40L 精确投机解码</div>
+          <div class="kpi-sub">单 Token 33.0 (+18%~91%) · 端到端 64/64 与 M=1 完全一致</div>
+        </div>
+        <div class="kpi teal">
+          <div class="kpi-val">658 tok/s (1.86×)</div>
+          <div class="kpi-label">35B MoE 全量原生 Prefill</div>
+          <div class="kpi-sub">全面领先 llama.cpp（4K 长文本仍稳跑 633 tok/s）</div>
+        </div>
+      </div>
+
+      <!-- Concise 3-Model SOTA Table -->
+      <div class="card" style="padding: 13px 18px; gap: 6px;">
+        <table>
+          <thead>
+            <tr>
+              <th>真实全量模型</th>
+              <th class="num">llama.cpp Decode</th>
+              <th class="num">FlagMega M=1</th>
+              <th class="num">FlagMega M=8 并行</th>
+              <th>核心 SOTA 实测亮点</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Qwen3-1.7B</strong><br/><span style="color:#64748b;font-size:12px;">Q4_K_M · 28L · 1.10 GB</span></td>
+              <td class="num">80.0 tok/s</td>
+              <td class="num win">85.7 tok/s<br/><span class="badge badge-green">+7.1%</span></td>
+              <td class="num win" style="font-size:15px;">342.4 tok/s<br/><span class="badge badge-blue">峰 377.5 · 4.28×</span></td>
+              <td>端到端精确投机 <strong>225.0 tok/s（2.81×）</strong>；原生 Prefill 破 100 ms 达 <strong>2,674 tok/s（15.9×）</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Qwen3.5-4B</strong><br/><span style="color:#64748b;font-size:12px;">Q4_K_M · 32L · 2.83 GB</span></td>
+              <td class="num">33.8 tok/s</td>
+              <td class="num win">36.0 tok/s<br/><span class="badge badge-green">+6.4%</span></td>
+              <td class="num win" style="font-size:15px;">135.9 tok/s<br/><span class="badge badge-blue">峰 137.2 · 4.02×</span></td>
+              <td>混合 GDN 精确投机 <strong>75.2 tok/s（2.22×）</strong>；原生 Prefill 破 200 ms 达 <strong>1,308 tok/s（+38%）</strong></td>
+            </tr>
+            <tr style="background:#f8fbff;">
+              <td><strong>Qwen3.6-35B-A3B</strong><br/><span style="color:#64748b;font-size:12px;">Q4_K_S · 40L · 20.89 GB</span></td>
+              <td class="num">27.9 tok/s <span style="color:#64748b;font-size:11px;">(HTP0)</span><br/><span style="color:#64748b;font-size:11px;">17.3 (40L满载)</span></td>
+              <td class="num win" style="font-size:15px;">33.0 tok/s<br/><span class="badge badge-green">峰 33.8 · +18%~91%</span></td>
+              <td class="num win" style="font-size:15px;">90.6 tok/s<br/><span class="badge badge-blue">峰 92.2 · 3.25×</span></td>
+              <td><strong>全线碾压</strong>：全 40L 精确投机 <strong>75.5 tok/s（2.71×）</strong>；原生 Prefill <strong>658 tok/s（1.86×）</strong>；8K <strong>29.6 tok/s</strong></td>
+            </tr>
+            <tr style="background:#f0fdfa;">
+              <td><strong>MiniCPM-V-4.7-35B</strong><br/><span style="color:#64748b;font-size:12px;">Q4_K_M · 40L · 21.16 GB</span></td>
+              <td class="num">—</td>
+              <td class="num win" style="font-size:15px;">37.3 tok/s<br/><span class="badge badge-green">峰 38.7 · 超 Qwen3.6 +16%</span></td>
+              <td class="num" style="color:#64748b;font-size:13px;">待接入 M=8<br/><span style="font-size:11px;">预计 85–95+ tok/s</span></td>
+              <td>单会话全 40L NPU：原生 Prefill <strong>635 tok/s</strong>；纯 CPU 对账 <strong>cos=0.9989 / ΔPPL=0.359% / Top-1 98.6%</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Bottom Split: Throughput Visual + Executive Takeaways -->
+      <div class="grid-2" style="flex:1;">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3>多 Token 并行破墙：吞吐跨越式领先（tok/s）</h3>
+            <span style="font-size:12px; color:#1d4ed8; font-weight:700;">■ FlagMega M=8 &nbsp; <span style="color:#0f766e;">■ M=1</span> &nbsp; <span style="color:#94a3b8;">■ llama.cpp</span></span>
+          </div>
+          <div class="bar-group">
+            <div class="bar-item">
+              <div class="bar-meta"><span>Qwen3-1.7B（M=8 vs M=1 vs llama.cpp）</span><span><strong>342.4</strong> / 85.7 / 80.0 tok/s</span></div>
+              <div class="bar-track"><div class="bar-fill fill-fm" style="width:96%;">342.4 tok/s (4.28×)</div></div>
+              <div class="bar-track" style="height:8px;"><div class="bar-fill fill-lc" style="width:23%;"></div></div>
+            </div>
+            <div class="bar-item">
+              <div class="bar-meta"><span>Qwen3.5-4B（M=8 vs M=1 vs llama.cpp）</span><span><strong>135.2</strong> / 35.9 / 33.8 tok/s</span></div>
+              <div class="bar-track"><div class="bar-fill fill-fm" style="width:92%;">135.2 tok/s (4.00×)</div></div>
+              <div class="bar-track" style="height:8px;"><div class="bar-fill fill-lc" style="width:23%;"></div></div>
+            </div>
+            <div class="bar-item">
+              <div class="bar-meta"><span>Qwen3.6-35B MoE（40L M=8 vs M=1 vs llama.cpp）</span><span><strong>90.6</strong> / 33.0 / 27.9 tok/s</span></div>
+              <div class="bar-track"><div class="bar-fill fill-fm" style="width:88%;">90.6 tok/s (3.25×)</div></div>
+              <div class="bar-track" style="height:8px;"><div class="bar-fill fill-lc" style="width:27%;"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card dark">
+          <div class="card-head">
+            <span class="icon-pill" style="background:#1e3a8a; color:#7dd3fc;">★</span>
+            <h3>阶段结论与下一轮冲刺目标</h3>
+          </div>
+          <ul>
+            <li><strong>三模型端到端精确投机全线打通</strong>：1.7B / 4B / 35B 真实墙钟分别达 <strong>225.0 / 75.2 / 75.5 tok/s（2.81× / 2.22× / 2.71×）</strong>，与 M=1 输出比特完全一致。</li>
+            <li><strong>四模型独立精度认证</strong>：18/18 单算子 PyTorch Golden 达 <strong>cos=1.000000</strong>，四模型跨引擎对账 llama.cpp 纯 CPU 达 <strong>0.998–0.9996</strong>（PPL 差 <strong>0.36%–0.56%</strong>）。</li>
+            <li><strong>MiniCPM-V-4.7-35B 已达 37.3 tok/s</strong>：单会话全 40L 满血落地（原生 Prefill <strong>635 tok/s</strong>），下一步推进 <strong>mmproj 多模态视觉输入</strong> 与 <strong>M=8 投机冲刺 90+ tok/s</strong>。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <footer class="slide-footer">
+      <span><strong>结论：</strong>FlagMega 在高通 Hexagon v81 实现全谱系 SOTA 突破，大 MoE 与多 Token 并行建立显著代差优势</span>
+      <span>实测平台：Snapdragon X2 Elite · 32 GB RAM · 2026-12</span>
+    </footer>
+  </section>
+
+</div>
+
+<script>
+  let cur = 0;
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const counter = document.getElementById('counter');
+
+  function render() {
+    slides.forEach((s, i) => s.classList.toggle('current', i === cur));
+    counter.textContent = `${cur + 1} / ${slides.length}`;
+  }
+  function nextSlide() { cur = Math.min(cur + 1, slides.length - 1); render(); }
+  function prevSlide() { cur = Math.max(cur - 1, 0); render(); }
+  function setMode(mode) {
+    const present = mode === 'present';
+    document.body.classList.toggle('present-mode', present);
+    document.getElementById('btnPresent').classList.toggle('active', present);
+    document.getElementById('btnScroll').classList.toggle('active', !present);
+    render();
+  }
+  window.addEventListener('keydown', (e) => {
+    if (!document.body.classList.contains('present-mode')) return;
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); nextSlide(); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prevSlide(); }
+  });
+  render();
+</script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv*/
+
+# Build outputs & DSP binaries
+*.so
+*.o
+*.a
+*.dll
+*.exe
+*.lib
+*.exp
+*.pdb
+*.obj
+*.cat
+*.inf
+*.objects/
+
+# Models, compiled artifacts, staging & caches
+models/
+*.gguf
+*.safetensors
+art_*/
+stage_*/
+dsp_pkg/
+rdata_cache/
+logs/
+*.log
+tmp/
+_tmp*
+prof_*.cpp
+dbg_*
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
