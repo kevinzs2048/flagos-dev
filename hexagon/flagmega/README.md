@@ -13,8 +13,9 @@ Development scripts, hardware verification suites, end-to-end benchmarks, microb
 hexagon/flagmega/
 ├── README.md                 # Overview & quick start
 ├── SETUP.md                  # Complete from-scratch Windows 11 ARM64 environment setup & build guide
-├── MINICPM5_15B_REPORT.md    # MiniCPM5-15B-A2.5B (Q4_K_M) adaptation, reproduction, perf & accuracy report
-├── requirements.txt          # Verified Python 3.11 ARM64 runtime dependencies
+├── MINICPM5_15B_REPORT.md          # MiniCPM5-15B-A2.5B (Q4_K_M) adaptation, reproduction, perf & accuracy report
+├── LONG_CONTEXT_OPTIMIZATION_REPORT.md # 1K/4K/8K long-context HVX/HMX/VTCM optimization & cross-engine verification report
+├── requirements.txt                # Verified Python 3.11 ARM64 runtime dependencies
 ├── verify/              # 18/18 All-Op Golden Suite (vs PyTorch FP32) & cross-engine llama.cpp CPU verification
 ├── bench/               # End-to-end Decode/Prefill/Speculative/MTP benchmarks (Qwen3-1.7B, Qwen3.5-4B, Qwen3.6-35B, MiniCPM-V-4.7-35B)
 ├── microbench/          # Standalone C++/C HVX/HMX/UDMA kernel & DDR bandwidth microbenchmarks
@@ -68,12 +69,13 @@ powershell -ExecutionPolicy Bypass -File .\win_host\build_win_host.ps1 `
 
 ---
 
-## Verified Snapshot (Snapdragon X2 Elite, Hexagon v81, Windows 11 ARM64)
+## Verified Snapshot (Snapdragon X2 Elite, Hexagon v81, Windows 11 ARM64, `FlagMega@599860c`)
 
-| Model | Decode (`tg32` DSP / Host) | Native Prefill (`pp256`–`pp1024`) | Cross-Engine vs `llama.cpp` CPU |
+| Model | Decode (`tg32` DSP `@0 / @4K / @8K`) | Long-Context Prefill (`pp1024 / pp4096 / pp8192`) | Cross-Engine vs `llama.cpp` Pure CPU |
 |---|---|---|---|
-| **Qwen3-1.7B** (`Q4_K_M`, 28L) | `77.5` / `76.2 tok/s` | `2,673 tok/s` (`pp256`) | `cos=0.9975`, `ΔPPL=0.42%`, `pf256 Top-1 MATCH` |
-| **MiniCPM5-15B-A2.5B** (`Q4_K_M`, 28L) | `55.4` / `54.5 tok/s` (peak `57.3`, `1.39×` vs `llama.cpp`) | `896.1` (`pp256`), `864.1` (`pp512`), `833.4 tok/s` (`pp1024`, `1.09×–1.35×` vs `llama.cpp`) | `cos=0.9919`, `KL=0.024`, `ΔPPL=1.10%`, `pf256 Top-1 MATCH`, `32/32` exact gen |
-| **MiniCPM-V-4.7-35B-A3B** (`Q4_K_M`, 40L) | `38.0` / `37.4 tok/s` (peak `38.8`) | `627`–`633 tok/s` | `cos=0.9989`, `KL=0.0035`, `ΔPPL=0.36%`, `Top-1 98.6%` |
+| **Qwen3-1.7B** (`Q4_K_M`, 28L, `PF512`) | `88.2 / 59.3 / 44.6 tok/s` | `2,538.4 / 2,362.8 / 2,131.1 tok/s` (`2.12×` 8K speedup) | `pp4096 KL=0.00000`, Top-1 **MATCH**, **16/16** exact greedy @ 4K |
+| **MiniCPM5-15B-A2.5B** (`Q4_K_M`, 28L, `PF512`) | `54.8 / 45.4 / 42.2 tok/s` | `1,054.0 / 981.9 / 891.0 tok/s` (**+34.4% ~ +38.1%** vs `llama.cpp` HTP0) | `pp4096 KL=0.00003`, Top-1 **MATCH**, **16/16** exact greedy @ 4K |
+| **Qwen3.5-4B** (`Q4_K_M`, 32L Hybrid GDN, `PF256`) | `35.8 / 33.6 / 32.0 tok/s` | `1,355.9 / 1,334.3 / 1,302.7 tok/s` (`-3.5%` 512→8K drop) | `pp4096 KL=0.00037`, Top-1 **MATCH**, **16/16** exact greedy @ 4K |
+| **MiniCPM-V-4.7-35B-A3B** (`Q4_K_M`, 40L) | `38.0 tok/s` (`@0`, peak `38.8`) | `627`–`633 tok/s` (`pp256`) | `cos=0.9989`, `KL=0.0035`, `ΔPPL=0.36%`, `Top-1 98.6%` |
 
-See [`reports/flagmega_hexagon_v81_report.html`](reports/flagmega_hexagon_v81_report.html) and [`reports/hexagon_v81_verification_report.md`](reports/hexagon_v81_verification_report.md) for full details.
+See [`LONG_CONTEXT_OPTIMIZATION_REPORT.md`](LONG_CONTEXT_OPTIMIZATION_REPORT.md), [`MINICPM5_15B_REPORT.md`](MINICPM5_15B_REPORT.md), [`reports/flagmega_hexagon_v81_report.html`](reports/flagmega_hexagon_v81_report.html), and [`reports/hexagon_v81_verification_report.md`](reports/hexagon_v81_verification_report.md) for full details.

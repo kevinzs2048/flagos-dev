@@ -157,3 +157,19 @@ Full 130,560-vocabulary comparison on the standard multi-domain corpus (technica
 
 A standard transformer layer has a single feed-forward network (FFN) applied
 ```
+
+---
+
+## 6. Long-Context (1K / 4K / 8K) Optimization Update (`FlagMega@599860c`)
+
+Following the 8-hour long-context optimization campaign (`FlagMega` commits `f922db9` → `684b2d9` → `599860c`: pure-HVX `SoftmaxF16` with per-head downscaled fast path, HMX-fused FP16 `O`, `p_shift=4` 8K+ overflow headroom, adaptive `NKT=7` 0% stage imbalance, per-tile streaming `s_ready` + dynamic work-stealing, `qf16` horizontal sum reduction, and persistent decode HMX), `MiniCPM5-15B-A2.5B` (`PF512`, `FLAGMEGA_HEXAGON_Q4K_VRMPY=0`) widens its lead over `llama.cpp` HTP0 across all long-context lengths:
+
+| Context | FlagMega (`599860c`, `PF512`) | `llama.cpp` HTP0 (`-fa 1`) | Speedup vs `llama.cpp` HTP0 | Cross-Engine vs `llama.cpp` CPU |
+|---|---:|---:|---:|---|
+| **`pp512`** | **`1,054.6 tok/s`** (`485.5 ms`) | `783.0 tok/s` | **`+34.7%`** | `pf512 vs dec512`: `cos=0.999217`, Top-1 **MATCH** |
+| **`pp1024`** | **`1,054.0 tok/s`** (`971.6 ms`; `1,074.2` on corpus) | `784.3 tok/s` | **`+34.4%`** | `cos=0.981832`, **`KL=0.00005`**, Top-1 **MATCH** |
+| **`pp4096`** | **`981.9 tok/s`** (`4,171.3 ms`; `991.3` on corpus) | `715.1 tok/s` | **`+37.3%`** | **`KL=0.00003`**, Top-1 **MATCH**, **16/16** exact greedy @ 4K |
+| **`pp8192`** | **`891.0 tok/s`** (`9,193.8 ms`) | `645.0 tok/s` | **`+38.1%`** | `fin=True` (0 NaN/Inf) |
+| **`tg32 @ 0 / 4K / 8K`** | **`54.81 / 45.43 / 42.17 tok/s` DSP** | — | — | `fin=True` (0 NaN/Inf) |
+
+See **[`LONG_CONTEXT_OPTIMIZATION_REPORT.md`](LONG_CONTEXT_OPTIMIZATION_REPORT.md)** for full details and reproduction commands (`bench/bench_longctx_v81.py`, `verify/verify_longctx_cross_engine.py`).
