@@ -26,11 +26,16 @@ Deployment: single GPU (integrated, unified memory), graph mode (`FULL_AND_PIECE
 
 | Metrics | Qwen4-35B-A3B-Nvidia-Origin | Qwen4-35B-A3B-W8A8-AMD-FlagOS |
 |---|---|---|
-| MATH-500 | - | **95.00%** |
-| GPQA_Diamond | - | - |
+| MATH-500 | - | **93.80%** |
+| GPQA_Diamond | - | **82.32%** |
+| MMBench_en | - | **93.00%** |
+| MMStar | - | **80.53%** |
 
-> MATH-500 (500 questions) evaluated on 2026-12-03 with evalscope 1.11.1 against the FlagOS service on the same host
-> (thinking on, `temperature=0.9`). Other benchmarks were not run for this release.
+> Evaluated on 2026-12-04/05 against this image serving the ModelScope weights, sampling `temperature=1.0, top_p=0.95,
+> top_k=20, min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0`, thinking on. MATH-500 (500) and GPQA_Diamond (198,
+> strict-match) with the FlagEval image `flageval-llmeval:v1`; MMBench_en (1000) and MMStar (full 1500) with evalscope
+> 1.11.1. 0 timeouts, 0 refusals. Method and raw results:
+> [EVAL.md](https://github.com/kevinzs2048/flagos-dev/blob/main/day0/Qwen4-moe/amd/EVAL.md).
 
 ## Performance (single stream, this image, measured 2026-12-04 on an idle host)
 
@@ -62,13 +67,9 @@ prefill 896 tok/s at 4K.
 | Base image | `harbor.baai.ac.cn/flagos-app/vllm0.32.0-amd-rocm7.2.4:2.3.0-0.5.0.dev0_g814b6d3.d20261117` (`sha256:67f9deb6…`) |
 | ROCm / Python / PyTorch (in image) | 7.2.4 / 3.12.13 / `2.13.0+rocm7.2` |
 | vLLM | `0.32.0+flagos` (v0.32.0, from the base image) |
-| vllm-plugin-FL | `qwen4-moe-20261204` @ `5fd9a632` (github.com/kevinzs2048/vllm-plugin-FL) |
-| FlagGems | `qwen4-moe-20261204` @ `e94848f5` (github.com/kevinzs2048/FlagGems) |
-| FlagGems-vllm | `qwen4-moe-20261204` @ `bae90d83` (github.com/kevinzs2048/FlagGems-vllm) |
-| FlagTree | `0.7.0+amd3.6` (from the base image) |
 
-Full commits, wheel SHA-256 and the base-image digest are in `/opt/flagos/release.json` inside the image;
-the complete Python package list is `/opt/flagos-pip-freeze.txt`.
+The base-image digest is recorded in `/opt/flagos/release.json` inside the image; the complete Python package list
+is `/opt/flagos-pip-freeze.txt`.
 
 ## Operation Steps
 
