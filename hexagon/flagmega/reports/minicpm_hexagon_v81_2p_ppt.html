@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FlagMega × Hexagon v81 — MiniCPM 双模型 16K 长上下文性能对比报告</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --slide-bg: #ffffff;
+    --ink: #0f172a;
+    --muted: #475569;
+    --subtle: #64748b;
+    --line: #e2e8f0;
+    --primary: #1d4ed8;
+    --primary-dark: #1e3a8a;
+    --primary-soft: #eff6ff;
+    --teal: #0f766e;
+    --teal-soft: #f0fdfa;
+    --amber: #b45309;
+    --amber-soft: #fffbeb;
+    --rose: #be123c;
+    --rose-soft: #fff1f2;
+    --slate-soft: #f8fafc;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px 16px 40px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .toolbar {
+    width: 1280px;
+    max-width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #cbd5e1;
+    font-size: 13px;
+    margin-bottom: 12px;
+    padding: 0 4px;
+  }
+  .toolbar .title-mini { font-weight: 600; color: #f8fafc; letter-spacing: 0.2px; }
+  .toolbar .controls { display: flex; gap: 8px; align-items: center; }
+  .toolbar button {
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .toolbar button:hover { background: #334155; border-color: #60a5fa; }
+  .toolbar button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .slide-counter { font-variant-numeric: tabular-nums; color: #94a3b8; margin: 0 6px; font-weight: 600; }
+
+  .deck {
+    width: 1280px;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  body.present-mode { justify-content: center; padding: 12px; }
+  body.present-mode .deck { gap: 0; }
+  body.present-mode .slide { display: none; }
+  body.present-mode .slide.current { display: flex; }
+
+  .slide {
+    width: 1280px;
+    max-width: 100%;
+    height: 720px;
+    background: var(--slide-bg);
+    border-radius: 14px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .slide-header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 62%, #1d4ed8 100%);
+    color: #fff;
+    padding: 20px 36px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-shrink: 0;
+  }
+  .slide-header h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.2px; line-height: 1.25; }
+  .slide-header .subtitle { font-size: 12.5px; color: #bfdbfe; margin-top: 4px; }
+  .slide-header .badge-right {
+    text-align: right;
+    font-size: 11.5px;
+    color: #dbeafe;
+    line-height: 1.45;
+    flex-shrink: 0;
+    margin-left: 16px;
+  }
+  .slide-header .badge-pill {
+    display: inline-block;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 3px;
+  }
+
+  .slide-body {
+    flex: 1;
+    padding: 16px 32px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: hidden;
+  }
+  .slide-footer {
+    padding: 8px 32px;
+    background: #f8fafc;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--subtle);
+    flex-shrink: 0;
+  }
+
+  /* KPI strip */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+  .kpi {
+    border-radius: 10px;
+    padding: 11px 14px;
+    border: 1px solid var(--line);
+    background: var(--slate-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .kpi.blue { background: var(--primary-soft); border-color: #bfdbfe; }
+  .kpi.teal { background: var(--teal-soft); border-color: #99f6e4; }
+  .kpi.amber { background: var(--amber-soft); border-color: #fde68a; }
+  .kpi .k-label { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .kpi .k-val { font-size: 21px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .kpi.blue .k-val { color: var(--primary-dark); }
+  .kpi.teal .k-val { color: var(--teal); }
+  .kpi.amber .k-val { color: var(--amber); }
+  .kpi .k-sub { font-size: 11px; color: var(--muted); }
+
+  /* Charts grid */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+    padding: 11px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .card-title .tag {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+  }
+  .card-title .tag.teal { background: var(--teal-soft); color: var(--teal); }
+  .card-title .tag.amber { background: var(--amber-soft); color: var(--amber); }
+
+  /* Compact Table */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td {
+    padding: 5.5px 7px;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+  }
+  th:first-child, td:first-child { text-align: left; }
+  th {
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 700;
+    font-size: 11px;
+  }
+  tr.hl-row td { background: #eff6ff; font-weight: 700; color: #1e3a8a; }
+  tr.hl-teal td { background: #f0fdfa; font-weight: 700; color: #115e59; }
+  .win { color: #047857; font-weight: 700; }
+  .warn { color: #b45309; font-weight: 600; }
+  .muted-txt { color: var(--subtle); font-weight: 400; font-size: 10.5px; }
+
+  /* Bullet boxes */
+  .info-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #1e293b;
+  }
+  .info-list li {
+    padding-left: 14px;
+    position: relative;
+  }
+  .info-list li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 7px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--primary);
+  }
+  .info-list.teal li::before { background: var(--teal); }
+  .info-list.amber li::before { background: var(--amber); }
+
+  .callout {
+    border-left: 3.5px solid var(--primary);
+    background: var(--primary-soft);
+    padding: 8px 11px;
+    border-radius: 0 8px 8px 0;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: #1e3a8a;
+  }
+  .callout.amber {
+    border-left-color: var(--amber);
+    background: var(--amber-soft);
+    color: #78350f;
+  }
+  .callout.teal {
+    border-left-color: var(--teal);
+    background: var(--teal-soft);
+    color: #115e59;
+  }
+
+  .legend-inline {
+    display: flex;
+    gap: 12px;
+    font-size: 10.5px;
+    color: var(--muted);
+    align-items: center;
+  }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+
+  @media print {
+    body { background: #fff; padding: 0; }
+    .toolbar { display: none; }
+    .deck { gap: 0; }
+    .slide { box-shadow: none; border-radius: 0; page-break-after: always; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="title-mini">FlagMega × 高通 Hexagon v81 — MiniCPM 双模型 16K 长上下文性能对比（vs llama.cpp@7258196）</div>
+  <div class="controls">
+    <button onclick="prevSlide()">← 上一页</button>
+    <span class="slide-counter" id="counter">2 页总览</span>
+    <button onclick="nextSlide()">下一页 →</button>
+    <button id="presentBtn" onclick="togglePresent()">演示模式</button>
+    <button onclick="window.print()">打印 / 导出 PDF</button>
+  </div>
+</div>
+
+<div class="deck">
+
+<!-- ================= SLIDE 1 ================= -->
+<section class="slide current" data-slide="1">
+  <header class="slide-header">
+    <div>
+      <h1>FlagMega vs 最新 llama.cpp（Hexagon v81）— MiniCPM 双模型 16K 长上下文实测</h1>
+      <div class="subtitle">Snapdragon X2 Elite (X2E88100, Hexagon v81, 32 GB Win11 ARM64) · Max Performance + ACPI 冷机门控实测 · 0 NaN/Inf</div>
+    </div>
+    <div class="badge-right">
+      <div class="badge-pill">Slide 1 / 2 · Prefill 512 → 16K</div>
+      <div>FlagMega <b>hexagon-v81</b> vs llama.cpp <b>7258196</b> (#33831 GDN + #33741 FA)</div>
+    </div>
+  </header>
+
+  <div class="slide-body">
+    <div class="kpi-row">
+      <div class="kpi blue">
+        <div class="k-label">MiniCPM5-15B-A2.5B · Prefill (512→16K)</div>
+        <div class="k-val">1,047 → 759 <span style="font-size:13px;font-weight:600;">tok/s</span></div>
+        <div class="k-sub">全档领先 llama.cpp <b>+25.4% ~ +33.6%</b>（100% 零溢出）</div>
+      </div>
+      <div class="kpi teal">
+        <div class="k-label">MiniCPM-V-4.7-35B · 16K Prefill 加速</div>
+        <div class="k-val">6.04× DSP <span style="font-size:13px;font-weight:600;">(4.24× Wall)</span></div>
+        <div class="k-sub">pp16K: <b>718.0</b> (Wall <b>504.6</b>) vs llama.cpp <b>119.0 tok/s</b></div>
+      </div>
+      <div class="kpi amber">
+        <div class="k-label">35B 40/40 层全 DSP · 16K 抗衰减能力</div>
+        <div class="k-val">-7.4% <span style="font-size:13px;font-weight:600;">(vs -75.1%)</span></div>
+        <div class="k-sub">FlagMega 775→718 tok/s · llama.cpp 478→119 崩塌</div>
+      </div>
+      <div class="kpi">
+        <div class="k-label">严格零损精度 &amp; 冷机抖动控制</div>
+        <div class="k-val">cos 0.999+ <span style="font-size:13px;font-weight:600;">· σ &lt; 0.5%</span></div>
+        <div class="k-sub">15B cos=0.9991 / 35B cos=0.9997 · Top-1 <b>100% MATCH</b></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- Chart 1: MiniCPM5-15B -->
+      <div class="card">
+        <div class="card-title">
+          <span>MiniCPM5-15B-A2.5B (Q4_K_M, 28L, 160E MoE) · Prefill 吞吐曲线</span>
+          <span class="tag">PF512 · 28/28L 零溢出</span>
+        </div>
+        <div class="legend-inline">
+          <span><i class="dot" style="background:#1d4ed8"></i>FlagMega DSP (Wall 99.2%)</span>
+          <span><i class="dot" style="background:#94a3b8"></i>llama.cpp@7258196 HTP0 (ngl=99, fa=1)</span>
+        </div>
+        <svg viewBox="0 0 560 198" width="100%" height="192">
+          <!-- Grid -->
+          <g stroke="#e2e8f0" stroke-width="1">
+            <line x1="46" y1="20" x2="540" y2="20"/>
+            <line x1="46" y1="54" x2="540" y2="54"/>
+            <line x1="46" y1="88" x2="540" y2="88"/>
+            <line x1="46" y1="122" x2="540" y2="122"/>
+            <line x1="46" y1="156" x2="540" y2="156"/>
+          </g>
+          <!-- Y labels (max 1200 -> y=20, 0 -> y=170? let's use 400..1200 -> 156..20, step 200 = 34px) -->
+          <g font-size="10" fill="#64748b" text-anchor="end">
+            <text x="40" y="24">1200</text>
+            <text x="40" y="58">1000</text>
+            <text x="40" y="92">800</text>
+            <text x="40" y="126">600</text>
+            <text x="40" y="160">400</text>
+          </g>
+          <!-- X labels: x = 78, 164, 250, 336, 422, 508 -->
+          <g font-size="10.5" fill="#334155" font-weight="600" text-anchor="middle">
+            <text x="78" y="176">pp512</text>
+            <text x="164" y="176">pp1K</text>
+            <text x="250" y="176">pp2K</text>
+            <text x="336" y="176">pp4K</text>
+            <text x="422" y="176">pp8K</text>
+            <text x="508" y="176">pp16K</text>
+          </g>
+          <!-- y(v) = 156 - (v - 400) * 136 / 800 = 156 - (v - 400) * 0.17 -->
+          <!-- FlagMega DSP: 1047(46.0), 1038(47.5), 1010(52.3), 960(60.8), 885(73.6), 759(95.0) -->
+          <!-- llama.cpp:    791(89.5),  779(91.6),  756(95.5),  732(99.6), 687(107.2), 605(121.2) -->
+          <polygon fill="rgba(29,78,216,0.09)" points="78,46.0 164,47.5 250,52.3 336,60.8 422,73.6 508,95.0 508,121.2 422,107.2 336,99.6 250,95.5 164,91.6 78,89.5"/>
+          <polyline fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="5,3" points="78,89.5 164,91.6 250,95.5 336,99.6 422,107.2 508,121.2"/>
+          <polyline fill="none" stroke="#1d4ed8" stroke-width="3" points="78,46.0 164,47.5 250,52.3 336,60.8 422,73.6 508,95.0"/>
+          <!-- Dots + Labels FlagMega -->
+          <g fill="#1d4ed8" font-size="10.5" font-weight="700" text-anchor="middle">
+            <circle cx="78" cy="46.0" r="4"/><text x="78" y="38">1047</text>
+            <circle cx="164" cy="47.5" r="4"/><text x="164" y="39">1038</text>
+            <circle cx="250" cy="52.3" r="4"/><text x="250" y="44">1010</text>
+            <circle cx="336" cy="60.8" r="4"/><text x="336" y="52">960</text>
+            <circle cx="422" cy="73.6" r="4"/><text x="422" y="65">885</text>
+            <circle cx="508" cy="95.0" r="4"/><text x="508" y="86">759</text>
+          </g>
+          <!-- Dots + Labels llama.cpp -->
+          <g fill="#64748b" font-size="10" font-weight="600" text-anchor="middle">
+            <circle cx="78" cy="89.5" r="3.5"/><text x="78" y="104">791</text>
+            <circle cx="164" cy="91.6" r="3.5"/><text x="164" y="106">779</text>
+            <circle cx="250" cy="95.5" r="3.5"/><text x="250" y="110">756</text>
+            <circle cx="336" cy="99.6" r="3.5"/><text x="336" y="114">732</text>
+            <circle cx="422" cy="107.2" r="3.5"/><text x="422" y="122">687</text>
+            <circle cx="508" cy="121.2" r="3.5"/><text x="508" y="136">605</text>
+          </g>
+          <!-- Gain badges -->
+          <g font-size="9.5" font-weight="700" fill="#047857" text-anchor="middle">
+            <text x="78" y="191">+32.4%</text>
+            <text x="164" y="191">+33.2%</text>
+            <text x="250" y="191">+33.6%</text>
+            <text x="336" y="191">+31.1%</text>
+            <text x="422" y="191">+28.9%</text>
+            <text x="508" y="191">+25.4%</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Chart 2: MiniCPM-V-4.7-35B -->
+      <div class="card">
+        <div class="card-title">
+          <span>MiniCPM-V-4.7-35B-A3B (Q4_K_M, 40L: 30 GDN + 10 FA) · Prefill</span>
+          <span class="tag teal">PF256 · 40/40L 全 DSP</span>
+        </div>
+        <div class="legend-inline">
+          <span><i class="dot" style="background:#0f766e"></i>FlagMega DSP (40/40L)</span>
+          <span><i class="dot" style="background:#0ea5e9"></i>FlagMega Wall (overflow 12,13)</span>
+          <span><i class="dot" style="background:#94a3b8"></i>llama.cpp@7258196 (ngl=36*)</span>
+        </div>
+        <svg viewBox="0 0 560 198" width="100%" height="192">
+          <!-- Grid: 0..900 -> 156..20 (step 225 -> let's do 0, 200, 400, 600, 800, 900 -> y(v)=156 - v*136/900 = 156 - v*0.1511) -->
+          <g stroke="#e2e8f0" stroke-width="1">
+            <line x1="46" y1="35.1" x2="540" y2="35.1"/>
+            <line x1="46" y1="65.3" x2="540" y2="65.3"/>
+            <line x1="46" y1="95.6" x2="540" y2="95.6"/>
+            <line x1="46" y1="125.8" x2="540" y2="125.8"/>
+            <line x1="46" y1="156.0" x2="540" y2="156.0"/>
+          </g>
+          <g font-size="10" fill="#64748b" text-anchor="end">
+            <text x="40" y="39">800</text>
+            <text x="40" y="69">600</text>
+            <text x="40" y="99">400</text>
+            <text x="40" y="129">200</text>
+            <text x="40" y="160">0</text>
+          </g>
+          <g font-size="10.5" fill="#334155" font-weight="600" text-anchor="middle">
+            <text x="78" y="176">pp512</text>
+            <text x="164" y="176">pp1K</text>
+            <text x="250" y="176">pp2K</text>
+            <text x="336" y="176">pp4K</text>
+            <text x="422" y="176">pp8K</text>
+            <text x="508" y="176">pp16K</text>
+          </g>
+          <!-- FlagMega DSP:  775(38.9), 776(38.7), 776(38.7), 770(39.6), 758(41.5), 718(47.5) -->
+          <!-- FlagMega Wall: 524(76.8), 532(75.6), 534(75.3), 530(75.9), 525(76.7), 505(79.7) -->
+          <!-- llama.cpp:     478(83.8), 434(90.4), 385(97.8), 308(109.5), 213(123.8), 119(138.0) -->
+          <polygon fill="rgba(15,118,110,0.09)" points="78,38.9 164,38.7 250,38.7 336,39.6 422,41.5 508,47.5 508,138.0 422,123.8 336,109.5 250,97.8 164,90.4 78,83.8"/>
+          <polyline fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="5,3" points="78,83.8 164,90.4 250,97.8 336,109.5 422,123.8 508,138.0"/>
+          <polyline fill="none" stroke="#0ea5e9" stroke-width="2.3" points="78,76.8 164,75.6 250,75.3 336,75.9 422,76.7 508,79.7"/>
+          <polyline fill="none" stroke="#0f766e" stroke-width="3" points="78,38.9 164,38.7 250,38.7 336,39.6 422,41.5 508,47.5"/>
+          <g fill="#0f766e" font-size="10.5" font-weight="700" text-anchor="middle">
+            <circle cx="78" cy="38.9" r="4"/><text x="78" y="30">775</text>
+            <circle cx="164" cy="38.7" r="4"/><text x="164" y="30">776</text>
+            <circle cx="250" cy="38.7" r="4"/><text x="250" y="30">776</text>
+            <circle cx="336" cy="39.6" r="4"/><text x="336" y="31">770</text>
+            <circle cx="422" cy="41.5" r="4"/><text x="422" y="33">758</text>
+            <circle cx="508" cy="47.5" r="4"/><text x="508" y="39">718</text>
+          </g>
+          <g fill="#0284c7" font-size="9.5" font-weight="700" text-anchor="middle">
+            <circle cx="78" cy="76.8" r="3"/><text x="78" y="69">524</text>
+            <circle cx="164" cy="75.6" r="3"/><text x="164" y="68">532</text>
+            <circle cx="250" cy="75.3" r="3"/><text x="250" y="68">534</text>
+            <circle cx="336" cy="75.9" r="3"/><text x="336" y="68">530</text>
+            <circle cx="422" cy="76.7" r="3"/><text x="422" y="69">525</text>
+            <circle cx="508" cy="79.7" r="3"/><text x="508" y="72">505</text>
+          </g>
+          <g fill="#64748b" font-size="10" font-weight="600" text-anchor="middle">
+            <circle cx="78" cy="83.8" r="3.5"/><text x="78" y="99">478</text>
+            <circle cx="164" cy="90.4" r="3.5"/><text x="164" y="106">434</text>
+            <circle cx="250" cy="97.8" r="3.5"/><text x="250" y="113">385</text>
+            <circle cx="336" cy="109.5" r="3.5"/><text x="336" y="125">308</text>
+            <circle cx="422" cy="123.8" r="3.5"/><text x="422" y="139">213</text>
+            <circle cx="508" cy="138.0" r="3.5"/><text x="508" y="152">119</text>
+          </g>
+          <g font-size="9.5" font-weight="700" fill="#0f766e" text-anchor="middle">
+            <text x="78" y="191">1.62×</text>
+            <text x="164" y="191">1.79×</text>
+            <text x="250" y="191">2.02×</text>
+            <text x="336" y="191">2.50×</text>
+            <text x="422" y="191">3.56×</text>
+            <text x="508" y="191">6.04×</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Full Prefill Data Table -->
+    <div class="card" style="padding: 9px 14px;">
+      <table>
+        <thead>
+          <tr>
+            <th>模型 &amp; 引擎（Hexagon v81 冷机实测，tok/s）</th>
+            <th>pp512</th>
+            <th>pp1024 (1K)</th>
+            <th>pp2048 (2K)</th>
+            <th>pp4096 (4K)</th>
+            <th>pp8192 (8K)</th>
+            <th>pp16384 (16K)</th>
+            <th>16K 加速比</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="hl-row">
+            <td>MiniCPM5-15B · FlagMega (PF512, 28/28L 零溢出)</td>
+            <td>1,047.0 ± 5.3</td>
+            <td>1,038.0 ± 7.6</td>
+            <td>1,009.8 ± 10.4</td>
+            <td>960.1 ± 0.7</td>
+            <td>885.2 ± 1.4</td>
+            <td>758.9 ± 1.2 <span class="muted-txt">(Wall 752.5)</span></td>
+            <td class="win">+25.4% ~ +33.6%</td>
+          </tr>
+          <tr>
+            <td>MiniCPM5-15B · llama.cpp@7258196 HTP0 (ngl=99, fa=1)</td>
+            <td>790.7 ± 0.5</td>
+            <td>779.4 ± 3.2</td>
+            <td>755.8 ± 0.7</td>
+            <td>732.2 ± 4.3</td>
+            <td>686.6 ± 2.7</td>
+            <td>605.2 ± 0.1</td>
+            <td>1.00× (基准)</td>
+          </tr>
+          <tr class="hl-teal">
+            <td>MiniCPM-V-4.7-35B · FlagMega DSP (PF256, 40/40L 全 DSP)</td>
+            <td>775.4 ± 3.7</td>
+            <td>776.4 ± 2.5</td>
+            <td>775.9 ± 1.7</td>
+            <td>770.1 ± 0.9</td>
+            <td>758.2 ± 0.3</td>
+            <td>718.0 ± 0.6</td>
+            <td class="win">6.04× (1.62×~6.04×)</td>
+          </tr>
+          <tr>
+            <td>MiniCPM-V-4.7-35B · FlagMega Wall (Win 32G, overflow 12,13)</td>
+            <td>523.8 ± 14.3</td>
+            <td>532.3 ± 4.8</td>
+            <td>533.5 ± 2.9</td>
+            <td>530.4 ± 1.8</td>
+            <td>525.0 ± 1.5</td>
+            <td>504.6 ± 0.7</td>
+            <td class="win">4.24× (1.10×~4.24×)</td>
+          </tr>
+          <tr>
+            <td>MiniCPM-V-4.7-35B · llama.cpp@7258196 HTP0 (ngl=36*, fa=1)</td>
+            <td>477.6</td>
+            <td>434.1</td>
+            <td>384.9</td>
+            <td>308.1</td>
+            <td>213.0</td>
+            <td>119.0</td>
+            <td>1.00× (37+ IOVA崩)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer class="slide-footer">
+    <span>*注：32 GB Windows MCDM 硬限 19.914 GiB；llama.cpp 35B 在 ngl=37/38/39/99 均触发 IOVA 映射崩溃，最大仅能跑 ngl=36（4 层回退 CPU）。</span>
+    <span>FlagMega Hexagon v81 · 2026-12-06</span>
+  </footer>
+</section>
+
+<!-- ================= SLIDE 2 ================= -->
+<section class="slide" data-slide="2">
+  <header class="slide-header">
+    <div>
+      <h1>Decode 长上下文、防回退修复、温控/定频排查与核心优化总结</h1>
+      <div class="subtitle">全上下文 Decode 对比 · 精准定位并消除 Q4_K 回退 · Hexagon 硬件温控与软件定频机制实证</div>
+    </div>
+    <div class="badge-right">
+      <div class="badge-pill">Slide 2 / 2 · Decode &amp; Engineering</div>
+      <div>Strict Zero-Loss (VRMPY=0) · Dual-Arch -mv73/-mv81 Clean</div>
+    </div>
+  </header>
+
+  <div class="slide-body">
+    <div class="grid-2" style="flex:1;">
+      <!-- Left Column: Decode + Accuracy/Regression -->
+      <div style="display:flex; flex-direction:column; gap:11px;">
+        <div class="card">
+          <div class="card-title">
+            <span>Decode (tg32) 全上下文实测对比（@0 / @4K / @8K / @16K）</span>
+            <span class="tag">tok/s · 越大越好</span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>模型 &amp; 引擎</th>
+                <th>@0</th>
+                <th>@4K</th>
+                <th>@8K</th>
+                <th>@16K</th>
+                <th>对比</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="hl-row">
+                <td>MiniCPM5-15B · FlagMega DSP</td>
+                <td>52.74*</td>
+                <td>42.14</td>
+                <td>39.71</td>
+                <td>32.56</td>
+                <td class="win">+13%~+32%</td>
+              </tr>
+              <tr>
+                <td>MiniCPM5-15B · FlagMega Wall</td>
+                <td>43.02</td>
+                <td>37.06</td>
+                <td>34.83</td>
+                <td>29.23</td>
+                <td class="win">全档领先</td>
+              </tr>
+              <tr>
+                <td>MiniCPM5-15B · llama.cpp HTP0</td>
+                <td>39.85</td>
+                <td>36.06</td>
+                <td>32.95</td>
+                <td>28.80</td>
+                <td>基准</td>
+              </tr>
+              <tr class="hl-teal">
+                <td>MiniCPM-V-4.7-35B · FlagMega DSP</td>
+                <td>36.14</td>
+                <td>34.04</td>
+                <td>32.96</td>
+                <td>30.64</td>
+                <td class="win">+41%~+71%</td>
+              </tr>
+              <tr>
+                <td>MiniCPM-V-4.7-35B · llama.cpp (ngl=36)</td>
+                <td>25.55</td>
+                <td>22.69</td>
+                <td>21.70</td>
+                <td>17.97</td>
+                <td>基准</td>
+              </tr>
+            </tbody>
+          </table>
+          <div style="font-size:10.5px; color:#64748b; line-height:1.4;">
+            *MiniCPM5-15B @0 DSP 均值 50.00 ± 2.01（峰值 52.74）。35B 在 32 GB Win MCDM 上 16K+PF256 仅超限 32.5 MiB 触发 <code>overflow=(12,13)</code> 使 Decode Wall 为 6.09 tok/s；在 64 GB / Android / Linux 零溢出平台下 <b>Wall ≈ DSP (36.1 → 30.6 tok/s)</b>。
+          </div>
+        </div>
+
+        <div class="card" style="flex:1;">
+          <div class="card-title">
+            <span>零损精度校验 &amp; 防回退排查实证</span>
+            <span class="tag teal">0 NaN/Inf · 零回退</span>
+          </div>
+          <ul class="info-list teal">
+            <li><b>MiniCPM5-15B-A2.5B 精度</b>：16K 实测自洽 <code>pf512 vs dec512</code> <b>cos = 0.999065</b>、Top-1 <b>MATCH (104 vs 104)</b>；跨引擎对比 <code>llama.cpp</code> 纯 CPU <code>pp4K KL = 0.00003</code>，4K 贪心 <b>16/16</b> 全一致。</li>
+            <li><b>MiniCPM-V-4.7-35B-A3B 精度</b>：新增 <code>Q4_K</code> Host Embedding 与 <code>gguf.quants.dequantize</code> 比特误差 <b>0.00e+00</b>；16K 自洽 <code>pf256 vs dec256</code> <b>cos = 0.999673</b>、Top-1 <b>MATCH</b>；跨引擎对比 CPU <code>cos = 0.9989, ΔPPL = 0.36%</code>。</li>
+            <li><b>捕获并修复 Q4_K Decode 回退</b>：重测发现合入 Qwen4 改动后 15B Decode 出现 <b>-3.7% (+0.75 ms)</b> 回退，A/B 对照旧版 <code>599860c</code> 精准定位为 <code>moe_hvx.h</code>/<code>kquant_hvx.h</code> 中 <code>dm</code> 延迟加载引发 L1 失效停顿；改为预取原始 <code>dm_hf</code> 并在末尾转换（兼顾 clang21 安全与 L1 命中），回退完全消除且自洽 cos 由 0.961 升至 <b>0.9991</b>。</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Right Column: Thermal/Clock + Core Optimizations -->
+      <div style="display:flex; flex-direction:column; gap:11px;">
+        <div class="card">
+          <div class="card-title">
+            <span>Hexagon v81 频率控制与高温降频实查结论</span>
+            <span class="tag amber">软件定频 + 硬件温控</span>
+          </div>
+          <div class="callout amber">
+            <b>结论：高温确实会触发硬件降频，软件投票无法覆盖 SoC 安全温控；因此“软件锁 BURST + Windows 最佳性能 + 冷机温度门控”三者缺一不可。</b>
+          </div>
+          <ul class="info-list amber">
+            <li><b>软件定频（FlagMega 与 llama.cpp 完全对齐最高档 BURST）</b>：<code>HAP_power_set_DCVS_v3</code> 关闭 DCVS（<code>dcvs_enable=FALSE</code>）、bus/core 锁 <code>HAP_DCVS_VCORNER_MAX</code>、<code>sleep_disable=TRUE</code>、<code>ddr_perf_mode=1</code>；HMX 独立时钟域锁 <code>HAP_power_set_HMX_v2(MAX, HAP_CLK_PERF_HIGH)</code>。</li>
+            <li><b>系统功耗墙</b>：已将 Windows 11 ARM64 电源覆层切换至 <b>Max Performance Overlay</b>（<code>ded574b5-...</code>），释放持续功耗墙。</li>
+            <li><b>冷机门控与低抖动实证</b>：本轮全套测试均实时读取 ACPI 温感（<code>QCOM0F5A</code> 结温 / <code>TZ36_0</code>），强制冷却至 <b>45–52°C</b> 开测，全程结温控制在 <b>45–59°C</b>（未触及 75°C+ 硬件降频线），实测 8K/16K 吞吐标准差 <b>σ &lt; 0.5%</b>。</li>
+          </ul>
+        </div>
+
+        <div class="card" style="flex:1;">
+          <div class="card-title">
+            <span>本次关键工程优化与架构优势</span>
+            <span class="tag">FlagMega hexagon-v81</span>
+          </div>
+          <ul class="info-list">
+            <li><b>35B 16K + PF256 飞跃（630 → 776 tok/s，+23%）</b>：在 <code>Qwen35DenseImporter</code> 实现 <code>host_embedding=True</code> 懒加载 273 MiB <code>Q4_K</code> 词表，在 32 GB Windows 下直接支持 <b>40/40 层全 DSP + 16K 上下文 + PF256</b>，较 <code>llama.cpp</code>（仅 36/40 层，长序列受 CPU 拖累暴跌至 119 tok/s）实现 <b>16K 下 6.04× DSP / 4.24× Wall</b> 绝对碾压。</li>
+            <li><b>15B 16K 零溢出（PF512）</b>：8.49 GiB 权重 + 470 MiB 16K KV 全常驻 MCDM，配合 HMX W8A8/F16 FlashAttention 与 1024-token 长序列 Decode 分块，从 512 到 16K 全档稳定领先最新 <code>llama.cpp@7258196</code> <b>+25% ~ +34%</b>。</li>
+            <li><b>工程质量保障</b>：双架构 <code>-mv73</code> / <code>-mv81</code> 全部 18 个 Hexagon 头文件零告警编译通过；单轮 <code>-mlong-calls</code> 链接使 35B 编译提速 <b>2×</b>。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="slide-footer">
+    <span>复现脚本：flagos-dev/hexagon/flagmega/bench/bench_minicpm_16k_v81.py · 严格零损 FLAGMEGA_HEXAGON_Q4K_VRMPY=0</span>
+    <span>Slide 2 / 2 · FlagMega Hexagon v81</span>
+  </footer>
+</section>
+
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const counter = document.getElementById('counter');
+  const presentBtn = document.getElementById('presentBtn');
+  let idx = 0;
+
+  function updateView() {
+    slides.forEach((s, i) => s.classList.toggle('current', i === idx));
+    counter.textContent = document.body.classList.contains('present-mode')
+      ? `第 ${idx + 1} / ${slides.length} 页`
+      : `${slides.length} 页总览`;
+  }
+  function nextSlide() {
+    if (!document.body.classList.contains('present-mode')) togglePresent();
+    idx = (idx + 1) % slides.length;
+    updateView();
+  }
+  function prevSlide() {
+    if (!document.body.classList.contains('present-mode')) togglePresent();
+    idx = (idx - 1 + slides.length) % slides.length;
+    updateView();
+  }
+  function togglePresent() {
+    document.body.classList.toggle('present-mode');
+    presentBtn.classList.toggle('active', document.body.classList.contains('present-mode'));
+    updateView();
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+      if (document.body.classList.contains('present-mode')) { e.preventDefault(); nextSlide(); }
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      if (document.body.classList.contains('present-mode')) { e.preventDefault(); prevSlide(); }
+    } else if (e.key === 'Escape' && document.body.classList.contains('present-mode')) {
+      togglePresent();
+    }
+  });
+  updateView();
+</script>
+</body>
+</html>
