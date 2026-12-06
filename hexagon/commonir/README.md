@@ -4,7 +4,7 @@
 > **与独立 FlagMega 的关系**：编译链路**零侵入、零依赖 FlagMega 源码**；产出的 Layer-2 纯 ISA `.so` 算子与 `manifest.json` 资产包可直接运行在独立 FlagMega 的 `HexagonSession` / FastRPC dmabuf 运行时之上，实现双方算子资产复用。  
 > **严格工程不变量**：所有编译生成的 Layer-2 算子 `.so` 经 `hexagon-llvm-objdump` 与 `hexagon-nm -u` 强门禁审计，保证 **0 `qurt_*`、0 `HAP_*`、0 `malloc/free`、0 `hexkl_*`、0 禁用 IEEE HVX / `vcvt`（QCS8550 `v73-noieee`）、0 算子级微内核**。
 
-> **一站式架构与性能汇总文档（推荐转发阅读）**：[`doc/CommonIR-Hexagon-Architecture-and-Performance.md`](doc/CommonIR-Hexagon-Architecture-and-Performance.md) ｜ **16 页架构 HTML PPT**：[`doc/FlagTree-CommonIR-Hexagon-Architecture-Deck.html`](doc/FlagTree-CommonIR-Hexagon-Architecture-Deck.html)
+> **一站式架构与性能汇总文档**：[`Markdown 版`](doc/CommonIR-Hexagon-Architecture-and-Performance.md) ｜ [`手机自适应 HTML 版`](doc/CommonIR-Hexagon-Architecture-and-Performance-Mobile.html) ｜ **16 页架构 HTML PPT**：[`FlagTree-CommonIR-Hexagon-Architecture-Deck.html`](doc/FlagTree-CommonIR-Hexagon-Architecture-Deck.html)
 
 ---
 
