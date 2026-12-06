@@ -79,11 +79,11 @@ powershell -ExecutionPolicy Bypass -File .\win_host\build_win_host.ps1 `
 
 ---
 
-## Verified Snapshot (Snapdragon X2 Elite, Hexagon v81, Windows 11 ARM64, `FlagMega@18275ab`)
+## Verified Snapshot (Snapdragon X2 Elite, Hexagon v81, Windows 11 ARM64, `FlagMega@c559379`)
 
 | Model | Decode (`tg32` DSP `@0 / @4K / @8K`) | Long-Context Prefill (`pp1024 / pp4096 / pp8192`) | Cross-Engine vs `llama.cpp` Pure CPU |
 |---|---|---|---|
-| **Qwen4-35B-A3B** (`qwen4exp`, `Q4_K_M`, 40L, `PF128`) | **`18.16 tok/s`** (`@0` DSP, Wall `6.99 tok/s` w/ 38L pinned) | **`47.6 / 47.7 tok/s`** (`pp1024 / pp2048` linear) | `cos=0.9922`, `ΔPPL=1.60%` (v81 `5.77` < CPU `5.86`), `pf256` Top-1 **MATCH**, Top-5 **100%** |
+| **Qwen4-35B-A3B** (`qwen4exp`, `Q4_K_M`, 40L, `PF128`) | **`21.01 tok/s`** DSP (Wall **`8.61 tok/s`** w/ 38L pinned) | **`248.8 / 248.9 tok/s`** DSP (Wall **`203.6 / 183.4 tok/s`** `pp1024/pp2048`, **beats `llama.cpp@7258196` HTP0 on all lengths!**) | `cos=0.9922`, `KL=0.0218`, `PPL=5.73` (< CPU `5.86`), `pf256` `cos=0.9908`, Top-1 **MATCH**, Top-5 **100%** |
 | **Qwen3-1.7B** (`Q4_K_M`, 28L, `PF512`) | `88.2 / 59.3 / 44.6 tok/s` | `2,538.4 / 2,362.8 / 2,131.1 tok/s` (`2.12×` 8K speedup) | `pp4096 KL=0.00000`, Top-1 **MATCH**, **16/16** exact greedy @ 4K |
 | **MiniCPM5-15B-A2.5B** (`Q4_K_M`, 28L, `PF512`) | `54.8 / 45.4 / 42.2 tok/s` | `1,054.0 / 981.9 / 891.0 tok/s` (**+34.4% ~ +38.1%** vs `llama.cpp` HTP0) | `pp4096 KL=0.00003`, Top-1 **MATCH**, **16/16** exact greedy @ 4K |
 | **Qwen3.5-4B** (`Q4_K_M`, 32L Hybrid GDN, `PF256`) | `35.8 / 33.6 / 32.0 tok/s` | `1,355.9 / 1,334.3 / 1,302.7 tok/s` (`-3.5%` 512→8K drop) | `pp4096 KL=0.00037`, Top-1 **MATCH**, **16/16** exact greedy @ 4K |
