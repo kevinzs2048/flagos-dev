@@ -3,7 +3,7 @@
 - **Platform**: Qualcomm Snapdragon X2 Elite (`X2E88100`, Hexagon v81 cDSP, 8×128B HVX + 1×HMX + 8 MB VTCM), Windows 11 ARM64 (32 GB RAM, 19.914 GiB Windows MCDM dmabuf cap)
 - **FlagMega**: `kevinzs2048/FlagMega` branch `hexagon-v81` @ `18275ab`
 - **Model**: `Qwen4-35B-A3B-Q4_K_M.gguf` (`37,308,182,816 B` / `34.74 GiB`, 56.38B total params including 13.11 GiB Q5_0 PLE table)
-- **Independent Reference**: `llama.cpp` (`a105b19`, pure CPU `-dev none -ngl 0 -t 10` & `-dev HTP0` with latest Hexagon FA)
+- **Independent Reference**: `llama.cpp` (`7258196`, latest `master` incl. `#33831` Hexagon GDN + fusion, `#33741` Hexagon FA, `#33565` `DSV4_HC_COMB`; cross-engine accuracy ref captured on `a105b19` pure CPU)
 - **Precision Constraint**: `FLAGMEGA_HEXAGON_Q4K_VRMPY=0` (strict zero precision loss, 0 NaN/Inf)
 
 ---
@@ -53,15 +53,16 @@ All checks run against independent **`llama.cpp` (`a105b19`) pure CPU** (`dev_na
 
 ## 4. Verified End-to-End Performance on Real Hardware
 
-### FlagMega Hexagon v81 vs `llama.cpp` (`a105b19`, same Snapdragon X2 Elite 32 GB Windows machine)
+### FlagMega Hexagon v81 vs `llama.cpp` (`7258196`, latest `master` w/ `#33831` GDN + `#33741` FA, same Snapdragon X2 Elite 32 GB Windows machine)
 
-| Engine / Config | Offload | Decode `tg32` | Decode `tg128` | Prefill `pp128` | Prefill `pp512` / `pp1024` / `pp2048` | Status |
+| Engine / Config | Offload | Decode `tg32` | Decode `tg128` | Prefill `pp128` | Prefill `pp256` / `pp1024` / `pp2048` | Status |
 |---|---|---|---|---|---|---|
-| **FlagMega Hexagon v81** (`--overflow 14,15,16,17`) | **40/40 layers (100% DSP)** | **DSP `18.16 tok/s`** (`55.05 ms`) / Wall `6.09 tok/s` | DSP `17.90 tok/s` / Wall `5.96 tok/s` | **DSP `47.4 tok/s`** (`2.70 s`) / Wall `43.6 tok/s` | **DSP `47.6 / 47.6 / 47.7 tok/s`** (Wall `44.6 / 44.6 / 43.6 tok/s`) | **PASS (0 NaN/Inf)** |
+| **FlagMega Hexagon v81** (`--overflow 14,15,16,17`) | **40/40 layers (100% DSP)** | **DSP `18.16 tok/s`** (`55.05 ms`) / Wall `6.09 tok/s` | DSP `17.90 tok/s` / Wall `5.96 tok/s` | **DSP `47.4 tok/s`** (`2.70 s`) / Wall `43.6 tok/s` | **DSP `47.7 / 47.6 / 47.7 tok/s`** (Wall `44.7 / 44.6 / 43.6 tok/s`) | **PASS (0 NaN/Inf)** |
 | **FlagMega Hexagon v81** (`--overflow 15,16,17`) | **40/40 layers (38L pinned)** | **DSP `17.85 tok/s`** (`56.02 ms`) / **Wall `6.99 tok/s`** (`143.1 ms`) | DSP `17.65 tok/s` / **Wall `6.81 tok/s`** | *(decode-only run)* | — | **PASS (0 NaN/Inf)** |
-| `llama.cpp` (`a105b19`) Pure CPU (`-dev none -ngl 0 -t 10`) | 0/40 (10T CPU) | `17.48 tok/s` | — | `60.27 tok/s` | — | PASS |
-| `llama.cpp` (`a105b19`) `-dev HTP0 -ngl 99 -fa 1` | 40/40 (HTP0) | — | — | — | — | **CRASH** (`HTP0 buffer mapping failed: out of IOVA space`) |
-| `llama.cpp` (`a105b19`) `-dev HTP0 -ngl 24 / 16 -fa 1` | 24/40 / 16/40 hybrid | **CRASH** (`ggml-cpu/ops.cpp:5547 GGML_ASSERT`) | — | `69.80 / 32.67 tok/s` | — | **CRASH on Decode** |
+| `llama.cpp` (`7258196`) Pure CPU (`-dev none -ngl 0 -t 10 -fa 1`) | 0/40 (10T CPU) | `20.46 tok/s` | — | `78.79 tok/s` | `96.91 tok/s` (`pp256`) | PASS |
+| `llama.cpp` (`7258196`) `-dev HTP0 -ngl 99 -fa 1` (incl. `-ot PLE/embd=CPU`) | 40/40 (HTP0) | — | — | — | — | **CRASH** (`HTP0 buffer mapping failed: size 541065216 error 0x200, out of IOVA space`) |
+| `llama.cpp` (`7258196`) `-dev HTP0 -ngl 36 -fa 1 -ot PLE=CPU` | 36/40 HTP0 + 4L CPU | **CRASH** (`ggml-cpu/ops.cpp:5547 GGML_ASSERT`) | — | **`135.77 tok/s`** | **`187.28 tok/s`** (`pp256`) | **CRASH on Decode** |
+| `llama.cpp` (`7258196`) `-dev HTP0 -ngl 32 -fa 1 -ot PLE=CPU` | 32/40 HTP0 + 8L CPU | **CRASH** (`ggml-cpu/ops.cpp:5547 GGML_ASSERT`) | — | `89.62 tok/s` | `175.21 tok/s` (`pp256`) | **CRASH on Decode** |
 
 ### Optimization Trajectory on FlagMega Hexagon v81 (`40L Qwen4-35B-A3B`)
 - **Decode DSP**: `~350 ms/tok (2.86 tok/s)` → **`55.05 ms/tok (18.16 tok/s)`** (**6.35× speedup**, surpassing 10-thread CPU `17.48 tok/s`!).
